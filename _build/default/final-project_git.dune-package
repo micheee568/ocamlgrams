@@ -1,0 +1,7 @@
+(lang dune 3.21)
+(name final-project_git)
+(sections (lib .) (bin ../../bin) (doc ../../doc/final-project_git))
+(files
+ (lib (META dune-package opam))
+ (bin (final-project_git))
+ (doc (README.md)))
