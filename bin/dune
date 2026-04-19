@@ -1,4 +1,4 @@
 (executable
  (public_name final-project_git)
  (name main)
- (libraries final_project_git))
+ (libraries tsdl final_project_git gui))
