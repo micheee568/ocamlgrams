@@ -9,14 +9,13 @@ type game_state =
   | GAME_END
 
 let scroll_y = ref 0
-let max_scroll = 500
-
+let max_scroll = ref 500
 let current_state = ref GAME_END
+let word_array_to_string (lst : string list) = String.concat "\n" lst
 
-let word_array_to_list (lst : string list) =
-String.concat "\n" lst
+let sample_output =
+  ["oak"; "brim"; "tiger"; "slate"; "pond"; "crisp"; "ember"; "flux"; "grove"; "mint"; "shard"; "plume"; "rivet"; "stone"; "caper"]
 
-let sample_output = [""]
 
 type tile = {
   letter : char;
@@ -185,10 +184,10 @@ let handle_event (event : Sdl.event) =
       match Sdl.Event.get event Sdl.Event.typ with
       | e when e = Sdl.Event.quit -> exit 0
       | e when e = Sdl.Event.mouse_wheel ->
-        let delta = Sdl.Event.get event Sdl.Event.mouse_wheel_y in
-        scroll_y := !scroll_y - (delta * 20);
-        if !scroll_y < 0 then scroll_y := 0;
-        if !scroll_y > max_scroll then scroll_y := max_scroll
+          let delta = Sdl.Event.get event Sdl.Event.mouse_wheel_y in
+          scroll_y := !scroll_y - (delta * 20);
+          if !scroll_y < 0 then scroll_y := 0;
+          if !scroll_y > !max_scroll then scroll_y := !max_scroll
       | e when e = Sdl.Event.mouse_button_down ->
           let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
           let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
@@ -232,16 +231,20 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer) font =
 
 let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
-    let texture = 
+  let texture =
     match Image.load "assets/caml.png" with
-    | Error (`Msg e) -> Sdl.log "Load error: %s" e; None
-    | Ok surface ->
+    | Error (`Msg e) ->
+        Sdl.log "Load error: %s" e;
+        None
+    | Ok surface -> (
         let tex = Sdl.create_texture_from_surface r surface in
         Sdl.free_surface surface;
-        match tex with Ok t -> Some t | _ -> None
+        match tex with
+        | Ok t -> Some t
+        | _ -> None)
   in
   let rec loop () =
-Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
+    Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
     Sdl.render_clear r |> ignore;
     let event = Sdl.Event.create () in
     let rec process_events () =
@@ -263,18 +266,18 @@ Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
     draw_tile_with_letter r font 721 50 69 'S';
     (match texture with
     | Some tex ->
-        (* Safely handle the result of query_texture *)
         begin match Sdl.query_texture tex with
         | Ok (_, _, (w_img, h_img)) ->
-            let screen_w, screen_h = 800, 600 in
-            let dst = Sdl.Rect.create 
-                        ~x:((screen_w - w_img*1/2) / 2) 
-                        ~y:((screen_h - h_img*1/2) / 2) 
-                        ~w:(w_img*1/2)
-                        ~h:(h_img*1/2) in
-            (* Pass the rect to dst. Note: tsdl usually expects 'Some rect' *)
-            Sdl.render_copy r tex ~dst:dst |> ignore
-        | Error _ -> () 
+            let screen_w, screen_h = (800, 600) in
+            let dst =
+              Sdl.Rect.create
+                ~x:((screen_w - (w_img * 1 / 2)) / 2)
+                ~y:((screen_h - (h_img * 1 / 2)) / 2)
+                ~w:(w_img * 1 / 2)
+                ~h:(h_img * 1 / 2)
+            in
+            Sdl.render_copy r tex ~dst |> ignore
+        | Error _ -> ()
         end
     | None -> ());
     draw_button_with_text r font start.position_x start.position_y start.width
@@ -284,7 +287,9 @@ Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
     if !current_state = START_SCREEN then loop () else ()
   in
   loop ();
-  match texture with Some t -> Sdl.destroy_texture t | None -> ()
+  match texture with
+  | Some t -> Sdl.destroy_texture t
+  | None -> ()
 
 let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
@@ -298,28 +303,35 @@ let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
       else ()
     in
     process_events ();
-  
-    let clip_area = Sdl.Rect.create ~x:0 ~y:119 ~w:800 ~h:400 in
+    let clip_area = Sdl.Rect.create ~x:300 ~y:129 ~w:200 ~h:330 in
     Sdl.render_set_clip_rect r (Some clip_area) |> ignore;
-
-    (* 3. Render Score History (below the header) *)
-    let history_tex = render_text r font "Your Words: " in
-    let history_rect = Sdl.Rect.create ~x:250 ~y:(150 - !scroll_y) ~w:300 ~h:50 in
-    Sdl.render_copy r history_tex ~dst:history_rect |> ignore;
-    Sdl.destroy_texture history_tex;
-
-    (* 4. STOP CLIPPING - Buttons stay static at the bottom *)
+    let sample_score = 67 in
+    let output = ("Score: " ^ (string_of_int sample_score)) :: " " :: "Your words" :: sample_output in
+    max_scroll := (List.length output + 3) * 20;
+    List.iteri
+      (fun i word ->
+        let text_tex = render_text r font word in
+        match Sdl.query_texture text_tex with
+        | Ok (_, _, (real_w, real_h)) ->
+            let line_y = 150 + (i * 40) - !scroll_y in
+            let text_rect =
+              Sdl.Rect.create ~x:(400-(real_w/2)) ~y:line_y ~w:real_w ~h:real_h
+            in
+            Sdl.render_copy r text_tex ~dst:text_rect |> ignore;
+            Sdl.destroy_texture text_tex
+        | _ -> Sdl.destroy_texture text_tex)
+      (output);
     Sdl.render_set_clip_rect r None |> ignore;
 
     let text = render_text r font "Time's Up!" in
-    let text_w = 300  in
-  let text_h = 69  in
-  let rect =
-    Sdl.Rect.create
-      ~x:(250 + ((300 - text_w) / 2))
-      ~y:(50 + ((69 - text_h) / 2))
-      ~w:text_w ~h:text_h
-  in
+    let text_w = 300 in
+    let text_h = 69 in
+    let rect =
+      Sdl.Rect.create
+        ~x:(250 + ((300 - text_w) / 2))
+        ~y:(50 + ((69 - text_h) / 2))
+        ~w:text_w ~h:text_h
+    in
     Sdl.render_copy r text ~dst:rect |> ignore;
     Sdl.destroy_texture text;
     draw_button_with_text r font restart.position_x restart.position_y
