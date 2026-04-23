@@ -7,7 +7,7 @@ type guess = secret
 let read_dict (filename : string) : table =
   let tbl = Hashtbl.create 500 in
   BatFile.lines_of filename
-  |> BatEnum.iter (fun word -> 
+  |> BatEnum.iter (fun word ->
       let w = String.lowercase_ascii word in
       Hashtbl.replace tbl w w);
   tbl
@@ -73,3 +73,14 @@ let is_valid_guess (g : guess) (s : secret) (dict : dictionary) : bool * string
     match Hashtbl.find_opt tbl (fst g) with
     | Some _ -> (true, "valid guess")
     | None -> (false, "word is not in our dictionaries")
+
+(** [is_secret] is whether a guess [g] is the same word as the secret [s]. *)
+let is_secret (g : guess) (s : secret) : bool = String.equal (fst g) (fst s)
+
+let score ( g : guess ) ( s : secret ) : int = 
+  match (String.length (fst g)) with
+  | 3 -> 100
+  | 4 -> 400
+  | 5 -> 1200
+  | 6 -> if is_secret g s then 1800 else 1500
+  | _ -> failwith "is_secret invalid guess length"
