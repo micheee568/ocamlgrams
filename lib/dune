@@ -1,3 +1,4 @@
 (library
  (name final_project_git)
-  (libraries tsdl batteries tsdl-ttf))
+  (libraries tsdl tsdl-ttf batteries)
+  (modules Engine))
