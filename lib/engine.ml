@@ -77,10 +77,11 @@ let is_valid_guess (g : guess) (s : secret) (dict : dictionary) : bool * string
 (** [is_secret] is whether a guess [g] is the same word as the secret [s]. *)
 let is_secret (g : guess) (s : secret) : bool = String.equal (fst g) (fst s)
 
-let score ( g : guess ) ( s : secret ) : int = 
-  match (String.length (fst g)) with
+(** [score] is the score associated with guess [g]. *)
+let score (g : guess) (s : secret) : int =
+  match String.length (fst g) with
   | 3 -> 100
   | 4 -> 400
   | 5 -> 1200
-  | 6 -> if is_secret g s then 1800 else 1500
+  | 6 -> if is_secret g s then 2100 else 2000
   | _ -> failwith "is_secret invalid guess length"

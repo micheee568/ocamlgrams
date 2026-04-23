@@ -1,4 +1,4 @@
 (library
  (name final_project_git)
   (libraries tsdl tsdl-ttf batteries)
-  (modules Engine))
+  (modules Engine Game_state))
