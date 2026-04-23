@@ -1,3 +1,8 @@
 _build/
 _coverage/
 _opam/
+_build/.digest-db
+_build/default/bin/.main.eobjs/byte/dune__exe__Main.cmti
+_build/default/bin/.main.eobjs/native/dune__exe__Main.cmx
+_build/default/bin/.main.eobjs/native/dune__exe__Main.o
+/_build
