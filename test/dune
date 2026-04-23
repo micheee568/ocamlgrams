@@ -1,3 +1,4 @@
 (test
  (name test_final_project_git)
- (libraries final_project_git))
+ (libraries final_project_git ounit2)
+ (deps (glob_files_rec ../data/*)))
