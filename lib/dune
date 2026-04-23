@@ -1,3 +1,3 @@
 (library
  (name final_project_git)
-  (libraries tsdl tsdl-ttf))
+  (libraries tsdl batteries tsdl-ttf))

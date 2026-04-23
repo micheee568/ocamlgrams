@@ -31,7 +31,6 @@ let draw_tile_with_letter renderer font x y size letter =
   Sdl.destroy_texture text
 
 let main () =
-  (* INIT SDL *)
   match Sdl.init Sdl.Init.video with
   | Error (`Msg e) ->
       Sdl.log "Init error: %s" e;
@@ -67,13 +66,16 @@ let main () =
                   Sdl.set_render_draw_color r 50 50 150 255 |> ignore;
                   Sdl.render_clear r |> ignore;
 
-                  draw_tile_with_letter r font 220 250 50 'A';
-                  draw_tile r 280 250 50;
-                  draw_tile r 340 250 50;
-                  draw_tile r 400 250 50;
-                  draw_tile r 460 250 50;
-                  draw_tile r 520 250 50;
-                  draw_tile r 580 250 50;
+                  draw_tile_with_letter r font 10 150 69 'O';
+                  draw_tile_with_letter r font 89 150 69 'C';
+                  draw_tile_with_letter r font 168 150 69 'A';
+                  draw_tile_with_letter r font 247 150 69 'M';
+                  draw_tile_with_letter r font 326 150 69 'L';
+                  draw_tile_with_letter r font 405 150 69 'G';
+                  draw_tile_with_letter r font 484 150 69 'R';
+                  draw_tile_with_letter r font 563 150 69 'A';
+                  draw_tile_with_letter r font 642 150 69 'M';
+                  draw_tile_with_letter r font 721 150 69 'S';
 
                   Sdl.render_present r;
 
