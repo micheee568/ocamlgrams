@@ -2,6 +2,12 @@ open Tsdl
 
 [@@@warning "-21"]
 
+type game_state =
+  | START_SCREEN
+  | GAMEPLAY
+
+let current_state = ref START_SCREEN
+
 type tile = {
   letter : char;
   mutable position_x : int;
@@ -9,12 +15,37 @@ type tile = {
   size : int;
 }
 
-type game_state = {
+type button = {
+  text : string;
+  position_x : int;
+  position_y : int;
+  width : int;
+  height : int;
+}
+
+let start : button =
+  {
+    text = "start";
+    position_x = 168;
+    position_y = 381;
+    width = 195;
+    height = 69;
+  }
+
+type tile_state = {
   tiles : tile list;
   selected : tile option;
 }
 
 let make_tile letter x y size = { letter; position_x = x; position_y = y; size }
+
+let make_button t x y width height =
+  { text = t; position_x = x; position_y = y; width; height }
+
+let draw_button renderer x y width height =
+  let rect = Sdl.Rect.create ~x ~y ~w:width ~h:height in
+  Sdl.set_render_draw_color renderer 255 255 255 255 |> ignore;
+  Sdl.render_fill_rect renderer (Some rect) |> ignore
 
 let word_to_tiles (chars : char list) : tile list =
   let spacing = 60 in
@@ -45,8 +76,24 @@ let render_text renderer font text =
           Sdl.free_surface surface;
           texture)
 
+let draw_button_with_text renderer font x y width height t =
+  (* first add the tile in place *)
+  draw_button renderer x y width height;
+  (*then put the letter inside the box*)
+  let text = render_text renderer font t in
+  let text_w = width * 5 / 10 in
+  let text_h = height * 5 / 10 in
+  let rect =
+    Sdl.Rect.create
+      ~x:(x + ((width - text_w) / 2))
+      ~y:(y + ((height - text_h) / 2))
+      ~w:text_w ~h:text_h
+  in
+  Sdl.render_copy renderer text ~dst:rect |> ignore;
+  Sdl.destroy_texture text
+
 let draw_tile_with_letter renderer font x y size letter =
-  (*first add the tile in place*)
+  (* first add the tile in place *)
   draw_tile renderer x y size;
   (*then put the letter inside the box*)
   let text = render_text renderer font (String.make 1 letter) in
@@ -59,104 +106,117 @@ let draw_tile_with_letter renderer font x y size letter =
   Sdl.render_copy renderer text ~dst:rect |> ignore;
   Sdl.destroy_texture text
 
+let is_inside (click_x : int) (click_y : int) (x : int) (y : int) (w : int)
+    (h : int) : bool =
+  click_x >= x && click_x <= x + w && click_y >= y && click_y <= y + h
+
 let check_tile (tiles : tile list) (x : int) (y : int) : tile option =
-  let size = 50 in
   List.find_opt
-    (fun t ->
-      x >= t.position_x
-      && x <= t.position_x + size
-      && y >= t.position_y
-      && y <= t.position_y + size)
+    (fun (t : tile) -> is_inside x y t.position_x t.position_y t.size t.size)
     tiles
 
-let drag_tile (x : int) (y : int) gs : unit =
-  match gs.selected with
+let drag_tile (x : int) (y : int) ts : unit =
+  match ts.selected with
   | Some t ->
       t.position_x <- x;
       t.position_y <- y
   | _ -> ()
 
 let handle_event (event : Sdl.event) =
-  match Sdl.Event.get event Sdl.Event.typ with
-  | e when e = Sdl.Event.quit -> exit 0
-  | e when e = Sdl.Event.mouse_button_down ->
-      let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
-      let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
-      let clicked = check_tile !state.tiles x y in
-      state := { !state with selected = clicked }
-  | e when e = Sdl.Event.mouse_motion ->
-      let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
-      let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
-      drag_tile x y !state
-  | e when e = Sdl.Event.mouse_button_up ->
-      state := { !state with selected = None }
-  | _ -> ()
+  match !current_state with
+  | GAMEPLAY -> (
+      match Sdl.Event.get event Sdl.Event.typ with
+      | e when e = Sdl.Event.quit -> exit 0
+      | e when e = Sdl.Event.mouse_button_down ->
+          let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
+          let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
+          let clicked = check_tile !state.tiles x y in
+          state := { !state with selected = clicked }
+      | e when e = Sdl.Event.mouse_motion ->
+          let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
+          let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
+          drag_tile x y !state
+      | e when e = Sdl.Event.mouse_button_up ->
+          state := { !state with selected = None }
+      | _ -> ())
+  | START_SCREEN -> (
+      match Sdl.Event.get event Sdl.Event.typ with
+      | e when e = Sdl.Event.quit -> exit 0
+      | e when e = Sdl.Event.mouse_button_down ->
+          let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
+          let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
+          if
+            is_inside x y start.position_x start.position_y start.width
+              start.height
+          then current_state := GAMEPLAY
+      | _ -> ())
 
-let draw_game_scene () =
-  match Sdl.init Sdl.Init.video with
-  | Error (`Msg e) ->
-      Sdl.log "Init error: %s" e;
-      exit 1
-  | Ok () -> (
-      match Tsdl_ttf.Ttf.init () with
-      | Error (`Msg e) ->
-          Sdl.log "TTF init error: %s" e;
-          exit 1
-      | Ok () -> (
-          match
-            Sdl.create_window_and_renderer ~w:800 ~h:600 Sdl.Window.windowed
-          with
-          | Error (`Msg e) ->
-              Sdl.log "Window creation error: %s" e;
-              exit 1
-          | Ok (w, r) ->
-              Sdl.set_window_title w "Anagrams Game";
-              let font =
-                match Tsdl_ttf.Ttf.open_font "data/DejaVuSans.ttf" 24 with
-                | Error (`Msg e) -> failwith e
-                | Ok f -> f
-              in
+let draw_game_scene (w : Sdl.window) (r : Sdl.renderer) font =
+  let rec loop () =
+    let event = Sdl.Event.create () in
+    (let rec process_events () =
+       if Sdl.poll_event (Some event) then (
+         handle_event event;
+         process_events ())
+       else ()
+     in
+     process_events ();
 
-              let rec loop () =
-                let event = Sdl.Event.create () in
-                let rec process_events () =
-                  if Sdl.poll_event (Some event) then (
-                    handle_event event;
-                    process_events ())
-                  else ()
-                in
-                process_events ();
+     Sdl.set_render_draw_color r 50 50 150 255 |> ignore;
+     Sdl.render_clear r |> ignore;
+     List.iter
+       (fun (t : tile) ->
+         draw_tile_with_letter r font t.position_x t.position_y t.size t.letter;
 
-                (* draw_tile_with_letter r font 10 150 69 'O';
-                   draw_tile_with_letter r font 89 150 69 'C';
-                   draw_tile_with_letter r font 168 150 69 'A';
-                   draw_tile_with_letter r font 247 150 69 'M';
-                   draw_tile_with_letter r font 326 150 69 'L';
-                   draw_tile_with_letter r font 405 150 69 'G';
-                   draw_tile_with_letter r font 484 150 69 'R';
-                   draw_tile_with_letter r font 563 150 69 'A';
-                   draw_tile_with_letter r font 642 150 69 'M';
-                   draw_tile_with_letter r font 721 150 69 'S'; *)
-                Sdl.set_render_draw_color r 50 50 150 255 |> ignore;
-                Sdl.render_clear r |> ignore;
-                List.iter
-                  (fun t ->
-                    draw_tile_with_letter r font t.position_x t.position_y
-                      t.size t.letter;
+         match !state.selected with
+         | Some sel when sel = (t : tile) ->
+             Sdl.set_render_draw_color r 255 255 0 255 |> ignore;
+             draw_tile r t.position_x t.position_y t.size
+         | _ -> ())
+       !state.tiles);
+    Sdl.render_present r;
 
-                    match !state.selected with
-                    | Some sel when sel = t ->
-                        Sdl.set_render_draw_color r 255 255 0 255 |> ignore;
-                        draw_tile r t.position_x t.position_y t.size
-                    | _ -> ())
-                  !state.tiles;
-                Sdl.render_present r;
+    Sdl.delay 16l;
+    loop ()
+  in
+  loop ();
+  Tsdl_ttf.Ttf.quit ();
+  Sdl.destroy_renderer r;
+  Sdl.destroy_window w;
+  Sdl.quit ()
 
-                Sdl.delay 16l;
-                loop ()
-              in
-              loop ();
-              Tsdl_ttf.Ttf.quit ();
-              Sdl.destroy_renderer r;
-              Sdl.destroy_window w;
-              Sdl.quit ()))
+let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
+    (font : Tsdl_ttf.Ttf.font) =
+  let rec loop () =
+    Sdl.render_clear r |> ignore;
+    let event = Sdl.Event.create () in
+    let rec process_events () =
+      if Sdl.poll_event (Some event) then (
+        handle_event event;
+        process_events ())
+      else ()
+    in
+    process_events ();
+    draw_tile_with_letter r font 10 150 69 'O';
+    draw_tile_with_letter r font 89 150 69 'C';
+    draw_tile_with_letter r font 168 150 69 'A';
+    draw_tile_with_letter r font 247 150 69 'M';
+    draw_tile_with_letter r font 326 150 69 'L';
+    draw_tile_with_letter r font 405 150 69 'G';
+    draw_tile_with_letter r font 484 150 69 'R';
+    draw_tile_with_letter r font 563 150 69 'A';
+    draw_tile_with_letter r font 642 150 69 'M';
+    draw_tile_with_letter r font 721 150 69 'S';
+    draw_button_with_text r font start.position_x start.position_y start.width
+      start.height start.text;
+    Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
+    Sdl.render_present r;
+    Sdl.delay 16l;
+    if !current_state = START_SCREEN then loop () else ()
+  in
+  loop ();
+  draw_game_scene w r font;
+  Tsdl_ttf.Ttf.quit ();
+  Sdl.destroy_renderer r;
+  Sdl.destroy_window w;
+  Sdl.quit ()
