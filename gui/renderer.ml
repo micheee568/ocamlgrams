@@ -134,11 +134,14 @@ let check_tile (tiles : tile list) (x : int) (y : int) : tile option =
     (fun (t : tile) -> is_inside x y t.position_x t.position_y t.size t.size)
     tiles
 
+let on_screen x y = x >= 0 && x <= 750 && y >= 0 && y <= 550
+
 let drag_tile (x : int) (y : int) ts : unit =
   match ts.selected with
   | Some t ->
-      t.position_x <- x;
-      t.position_y <- y
+      if on_screen x y then (
+        t.position_x <- x;
+        t.position_y <- y)
   | _ -> ()
 
 let handle_event (event : Sdl.event) =
@@ -169,7 +172,8 @@ let handle_event (event : Sdl.event) =
               start.height
           then current_state := GAMEPLAY
       | _ -> ())
-  | GAME_END -> (match Sdl.Event.get event Sdl.Event.typ with
+  | GAME_END -> (
+      match Sdl.Event.get event Sdl.Event.typ with
       | e when e = Sdl.Event.quit -> exit 0
       | e when e = Sdl.Event.mouse_button_down ->
           let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
@@ -177,11 +181,11 @@ let handle_event (event : Sdl.event) =
           if
             is_inside x y restart.position_x restart.position_y restart.width
               restart.height
-          then current_state := GAMEPLAY 
-        else (if
-            is_inside x y home.position_x home.position_y home.width
-              home.height then current_state := START_SCREEN)
-              | _ -> ())
+          then current_state := GAMEPLAY
+          else if
+            is_inside x y home.position_x home.position_y home.width home.height
+          then current_state := START_SCREEN
+      | _ -> ())
 
 let draw_game_scene (w : Sdl.window) (r : Sdl.renderer) font =
   let rec loop () =
