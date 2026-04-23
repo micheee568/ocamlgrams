@@ -5,8 +5,9 @@ open Tsdl
 type game_state =
   | START_SCREEN
   | GAMEPLAY
+  | GAME_END
 
-let current_state = ref START_SCREEN
+let current_state = ref GAME_END
 
 type tile = {
   letter : char;
@@ -27,8 +28,26 @@ let start : button =
   {
     text = "start";
     position_x = 168;
-    position_y = 381;
-    width = 195;
+    position_y = 431;
+    width = 158;
+    height = 69;
+  }
+
+let restart : button =
+  {
+    text = "restart";
+    position_x = 168;
+    position_y = 431;
+    width = 158;
+    height = 69;
+  }
+
+let home : button =
+  {
+    text = "home";
+    position_x = 484;
+    position_y = 431;
+    width = 158;
     height = 69;
   }
 
@@ -150,6 +169,19 @@ let handle_event (event : Sdl.event) =
               start.height
           then current_state := GAMEPLAY
       | _ -> ())
+  | GAME_END -> (match Sdl.Event.get event Sdl.Event.typ with
+      | e when e = Sdl.Event.quit -> exit 0
+      | e when e = Sdl.Event.mouse_button_down ->
+          let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
+          let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
+          if
+            is_inside x y restart.position_x restart.position_y restart.width
+              restart.height
+          then current_state := GAMEPLAY 
+        else (if
+            is_inside x y home.position_x home.position_y home.width
+              home.height then current_state := START_SCREEN)
+              | _ -> ())
 
 let draw_game_scene (w : Sdl.window) (r : Sdl.renderer) font =
   let rec loop () =
@@ -175,15 +207,10 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer) font =
          | _ -> ())
        !state.tiles);
     Sdl.render_present r;
-
     Sdl.delay 16l;
-    loop ()
+    if !current_state = GAMEPLAY then loop () else ()
   in
-  loop ();
-  Tsdl_ttf.Ttf.quit ();
-  Sdl.destroy_renderer r;
-  Sdl.destroy_window w;
-  Sdl.quit ()
+  loop ()
 
 let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
@@ -197,16 +224,16 @@ let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
       else ()
     in
     process_events ();
-    draw_tile_with_letter r font 10 150 69 'O';
-    draw_tile_with_letter r font 89 150 69 'C';
-    draw_tile_with_letter r font 168 150 69 'A';
-    draw_tile_with_letter r font 247 150 69 'M';
-    draw_tile_with_letter r font 326 150 69 'L';
-    draw_tile_with_letter r font 405 150 69 'G';
-    draw_tile_with_letter r font 484 150 69 'R';
-    draw_tile_with_letter r font 563 150 69 'A';
-    draw_tile_with_letter r font 642 150 69 'M';
-    draw_tile_with_letter r font 721 150 69 'S';
+    draw_tile_with_letter r font 10 100 69 'O';
+    draw_tile_with_letter r font 89 100 69 'C';
+    draw_tile_with_letter r font 168 100 69 'A';
+    draw_tile_with_letter r font 247 100 69 'M';
+    draw_tile_with_letter r font 326 100 69 'L';
+    draw_tile_with_letter r font 405 100 69 'G';
+    draw_tile_with_letter r font 484 100 69 'R';
+    draw_tile_with_letter r font 563 100 69 'A';
+    draw_tile_with_letter r font 642 100 69 'M';
+    draw_tile_with_letter r font 721 100 69 'S';
     draw_button_with_text r font start.position_x start.position_y start.width
       start.height start.text;
     Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
@@ -214,9 +241,28 @@ let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
     Sdl.delay 16l;
     if !current_state = START_SCREEN then loop () else ()
   in
-  loop ();
-  draw_game_scene w r font;
-  Tsdl_ttf.Ttf.quit ();
-  Sdl.destroy_renderer r;
-  Sdl.destroy_window w;
-  Sdl.quit ()
+  loop ()
+
+let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
+    (font : Tsdl_ttf.Ttf.font) =
+  let rec loop () =
+    Sdl.render_clear r |> ignore;
+    let event = Sdl.Event.create () in
+    let rec process_events () =
+      if Sdl.poll_event (Some event) then (
+        handle_event event;
+        process_events ())
+      else ()
+    in
+    process_events ();
+
+    draw_button_with_text r font restart.position_x restart.position_y
+      restart.width restart.height restart.text;
+    draw_button_with_text r font home.position_x home.position_y home.width
+      home.height home.text;
+    Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
+    Sdl.render_present r;
+    Sdl.delay 16l;
+    if !current_state = GAME_END then loop () else ()
+  in
+  loop ()

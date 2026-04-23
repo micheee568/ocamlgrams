@@ -1,7 +1,8 @@
 open Gui
 open Tsdl
 
-let () = match Sdl.init Sdl.Init.video with
+let () =
+  match Sdl.init Sdl.Init.video with
   | Error (`Msg e) ->
       Sdl.log "Init error: %s" e;
       exit 1
@@ -24,5 +25,21 @@ let () = match Sdl.init Sdl.Init.video with
                 | Error (`Msg e) -> failwith e
                 | Ok f -> f
               in
-      Gui.Renderer.draw_start_scene w r font
-      ))
+              let rec engine_loop () =
+                match !Gui.Renderer.current_state with
+                | START_SCREEN ->
+                    Gui.Renderer.draw_start_scene w r font;
+                    engine_loop ()
+                | GAMEPLAY ->
+                    Gui.Renderer.draw_game_scene w r font;
+                    engine_loop ()
+                | GAME_END ->
+                    Gui.Renderer.draw_end_game_scene w r font;
+                    engine_loop ()
+              in
+              engine_loop () |> ignore;
+              (* Cleanup happens ONLY when the engine_loop finally stops *)
+              Tsdl_ttf.Ttf.quit ();
+              Sdl.destroy_renderer r;
+              Sdl.destroy_window w;
+              Sdl.quit ()))
