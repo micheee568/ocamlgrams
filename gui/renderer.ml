@@ -148,7 +148,7 @@ let word_to_tiles (chars : char list) : tile list =
 
 let state =
   ref
-    { tiles = word_to_tiles [ 'A'; 'N'; 'A'; 'G'; 'R'; 'A' ]; selected = None }
+    { tiles = word_to_tiles [ ' '; ' '; ' '; ' '; ' '; ' ' ]; selected = None }
 
 let draw_tile renderer x y size =
   let rect = Sdl.Rect.create ~x ~y ~w:size ~h:size in
@@ -222,6 +222,10 @@ let handle_click x y =
         b.on_click ())
     !buttons
 
+let get_mouse_position event =
+  ( Sdl.Event.get event Sdl.Event.mouse_button_x,
+    Sdl.Event.get event Sdl.Event.mouse_button_y )
+
 let handle_event (event : Sdl.event) =
   match !current_state with
   | GAMEPLAY -> (
@@ -247,13 +251,11 @@ let handle_event (event : Sdl.event) =
             if String.length name = 1 then
               user_input := !user_input ^ String.lowercase_ascii name
       | e when e = Sdl.Event.mouse_button_down ->
-          let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
-          let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
+          let x, y = get_mouse_position event in
           let clicked = check_tile !state.tiles x y in
           state := { !state with selected = clicked }
       | e when e = Sdl.Event.mouse_motion ->
-          let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
-          let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
+          let x, y = get_mouse_position event in
           drag_tile x y !state
       | e when e = Sdl.Event.mouse_button_up ->
           state := { !state with selected = None }
@@ -262,8 +264,7 @@ let handle_event (event : Sdl.event) =
       match Sdl.Event.get event Sdl.Event.typ with
       | e when e = Sdl.Event.quit -> exit 0
       | e when e = Sdl.Event.mouse_button_down ->
-          let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
-          let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
+          let x, y = get_mouse_position event in
           handle_click x y
       | _ -> ())
   | GAME_END -> (
@@ -275,8 +276,7 @@ let handle_event (event : Sdl.event) =
           if !scroll_y < 0 then scroll_y := 0;
           if !scroll_y > !max_scroll then scroll_y := !max_scroll
       | e when e = Sdl.Event.mouse_button_down ->
-          let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
-          let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
+          let x, y = get_mouse_position event in
           handle_click x y
       | _ -> ())
 
