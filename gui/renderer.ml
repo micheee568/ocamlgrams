@@ -1,5 +1,7 @@
 open Tsdl
 open Tsdl_image
+open Final_project_git
+open Game_state
 
 [@@@warning "-21"]
 
@@ -14,8 +16,23 @@ let current_state = ref GAME_END
 let word_array_to_string (lst : string list) = String.concat "\n" lst
 
 let sample_output =
-  ["oak"; "brim"; "tiger"; "slate"; "pond"; "crisp"; "ember"; "flux"; "grove"; "mint"; "shard"; "plume"; "rivet"; "stone"; "caper"]
-
+  [
+    "oak";
+    "brim";
+    "tiger";
+    "slate";
+    "pond";
+    "crisp";
+    "ember";
+    "flux";
+    "grove";
+    "mint";
+    "shard";
+    "plume";
+    "rivet";
+    "stone";
+    "caper";
+  ]
 
 type tile = {
   letter : char;
@@ -200,7 +217,8 @@ let handle_event (event : Sdl.event) =
           then current_state := START_SCREEN
       | _ -> ())
 
-let draw_game_scene (w : Sdl.window) (r : Sdl.renderer) font =
+let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
+    (font : Tsdl_ttf.Ttf.font) (backend_state : Game_state.t) =
   let rec loop () =
     let event = Sdl.Event.create () in
     (let rec process_events () =
@@ -214,15 +232,16 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer) font =
      Sdl.set_render_draw_color r 50 50 150 255 |> ignore;
      Sdl.render_clear r |> ignore;
      List.iter
-       (fun (t : tile) ->
+       (fun (t : Game_state.tile) ->
          draw_tile_with_letter r font t.position_x t.position_y t.size t.letter;
 
-         match !state.selected with
-         | Some sel when sel = (t : tile) ->
+         match backend_state.selected with
+         | Some sel when sel = t ->
              Sdl.set_render_draw_color r 255 255 0 255 |> ignore;
              draw_tile r t.position_x t.position_y t.size
          | _ -> ())
-       !state.tiles);
+       backend_state.tiles);
+
     Sdl.render_present r;
     Sdl.delay 16l;
     if !current_state = GAMEPLAY then loop () else ()
@@ -306,7 +325,10 @@ let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
     let clip_area = Sdl.Rect.create ~x:300 ~y:129 ~w:200 ~h:330 in
     Sdl.render_set_clip_rect r (Some clip_area) |> ignore;
     let sample_score = 67 in
-    let output = ("Score: " ^ (string_of_int sample_score)) :: " " :: "Your words" :: sample_output in
+    let output =
+      ("Score: " ^ string_of_int sample_score)
+      :: " " :: "Your words" :: sample_output
+    in
     max_scroll := (List.length output + 3) * 20;
     List.iteri
       (fun i word ->
@@ -315,12 +337,14 @@ let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
         | Ok (_, _, (real_w, real_h)) ->
             let line_y = 150 + (i * 40) - !scroll_y in
             let text_rect =
-              Sdl.Rect.create ~x:(400-(real_w/2)) ~y:line_y ~w:real_w ~h:real_h
+              Sdl.Rect.create
+                ~x:(400 - (real_w / 2))
+                ~y:line_y ~w:real_w ~h:real_h
             in
             Sdl.render_copy r text_tex ~dst:text_rect |> ignore;
             Sdl.destroy_texture text_tex
         | _ -> Sdl.destroy_texture text_tex)
-      (output);
+      output;
     Sdl.render_set_clip_rect r None |> ignore;
 
     let text = render_text r font "Time's Up!" in
