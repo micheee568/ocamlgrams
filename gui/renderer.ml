@@ -29,74 +29,27 @@ type button = {
   on_click : unit -> unit;
 }
 
-let start : button =
-  {
-    text = "start";
-    position_x = 168;
-    position_y = 481;
-    width = 158;
-    height = 69;
-    on_click = (fun () -> current_state := GAMEPLAY);
-  }
+let make_button t x y width height on_click =
+  { text = t; position_x = x; position_y = y; width; height; on_click }
 
-let restart : button =
-  {
-    text = "restart";
-    position_x = 168;
-    position_y = 481;
-    width = 158;
-    height = 69;
-    on_click =
-      (fun () ->
-        match !global_backend with
-        | Some be_ref -> be_ref := Game_state.initial_state !global_dict
-        | None ->
-            ();
-            user_input := "";
-            scroll_y := 0;
-            current_state := GAMEPLAY);
-  }
+let start =
+  make_button "start" 168 481 158 69 (fun () -> current_state := GAMEPLAY)
 
-let home : button =
-  {
-    text = "home";
-    position_x = 484;
-    position_y = 481;
-    width = 158;
-    height = 69;
-    on_click = (fun () -> current_state := START_SCREEN);
-  }
+let restart =
+  make_button "restart" 168 481 158 69 (fun () ->
+      (match !global_backend with
+      | Some be_ref -> be_ref := Game_state.initial_state !global_dict
+      | None -> ());
+      user_input := "";
+      scroll_y := 0;
+      current_state := GAMEPLAY)
 
-let shuffle : button =
-  {
-    text = "shuffle";
-    position_x = 130;
-    position_y = 400;
-    width = 158;
-    height = 69;
-    on_click = (fun () -> ());
-  }
+let home =
+  make_button "home" 484 481 158 69 (fun () -> current_state := START_SCREEN)
 
-let clear : button =
-  {
-    text = "clear";
-    position_x = 330;
-    position_y = 400;
-    width = 158;
-    height = 69;
-    on_click = (fun () -> ());
-  }
-
-let enter : button =
-  {
-    text = "enter";
-    position_x = 530;
-    position_y = 400;
-    width = 158;
-    height = 69;
-    on_click = (fun () -> ());
-  }
-
+let shuffle = make_button "shuffle" 130 400 158 69 (fun () -> ())
+let clear = make_button "clear" 330 400 158 69 (fun () -> ())
+let enter = make_button "enter" 530 400 158 69 (fun () -> ())
 let buttons = ref [ start; restart; home; shuffle; clear; enter ]
 
 type tile_state = {
@@ -109,16 +62,6 @@ let setup_engine dict backend_ref =
   global_backend := Some backend_ref
 
 let make_tile letter x y size = { letter; position_x = x; position_y = y; size }
-
-let make_button t x y width height =
-  {
-    text = t;
-    position_x = x;
-    position_y = y;
-    width;
-    height;
-    on_click = (fun () -> ());
-  }
 
 let draw_button renderer x y width height =
   let rect = Sdl.Rect.create ~x ~y ~w:width ~h:height in
