@@ -34,12 +34,7 @@ let sample_output =
     "caper";
   ]
 
-type tile = {
-  letter : char;
-  mutable position_x : int;
-  mutable position_y : int;
-  size : int;
-}
+type tile = Final_project_git.Game_state.tile
 
 type button = {
   text : string;
@@ -219,6 +214,7 @@ let handle_event (event : Sdl.event) =
 
 let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) (backend_state : Game_state.t) =
+    state := {tiles=backend_state.tiles; selected = None};
   let rec loop () =
     let event = Sdl.Event.create () in
     (let rec process_events () =
