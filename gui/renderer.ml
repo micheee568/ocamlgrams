@@ -34,6 +34,10 @@ let sample_output =
     "caper";
   ]
 
+let user_input = ref ""
+let global_dict = ref []
+let global_backend = ref None
+
 type tile = Final_project_git.Game_state.tile
 
 type button = {
@@ -102,6 +106,10 @@ type tile_state = {
   tiles : tile list;
   selected : tile option;
 }
+
+let setup_engine dict backend_ref =
+  global_dict := dict;
+  global_backend := Some backend_ref
 
 let make_tile letter x y size = { letter; position_x = x; position_y = y; size }
 
@@ -196,6 +204,25 @@ let handle_event (event : Sdl.event) =
   | GAMEPLAY -> (
       match Sdl.Event.get event Sdl.Event.typ with
       | e when e = Sdl.Event.quit -> exit 0
+      | e when e = Sdl.Event.key_down ->
+          let key = Sdl.Event.get event Sdl.Event.keyboard_keycode in
+
+          if key = Sdl.K.return then
+            match !global_backend with
+            | Some be_ref ->
+                let _ =
+                  Game_state.process_guess !user_input !global_dict !be_ref
+                in
+                user_input := ""
+            | None -> ()
+          else if key = Sdl.K.backspace then (
+            if String.length !user_input > 0 then
+              user_input :=
+                String.sub !user_input 0 (String.length !user_input - 1))
+          else
+            let name = Sdl.get_key_name key in
+            if String.length name = 1 then
+              user_input := !user_input ^ String.lowercase_ascii name
       | e when e = Sdl.Event.mouse_button_down ->
           let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
           let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
@@ -240,47 +267,72 @@ let handle_event (event : Sdl.event) =
       | _ -> ())
 
 let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
-    (font : Tsdl_ttf.Ttf.font) (backend_state : Game_state.t) =
-  state := { tiles = backend_state.tiles; selected = None };
+    (font : Tsdl_ttf.Ttf.font) =
   let rec loop () =
     let event = Sdl.Event.create () in
-    (let rec process_events () =
-       if Sdl.poll_event (Some event) then (
-         handle_event event;
-         process_events ())
-       else ()
-     in
-     process_events ();
 
-     Sdl.set_render_draw_color r 50 50 150 255 |> ignore;
-     Sdl.render_clear r |> ignore;
-     let x0 = 220 in
-     let y = 100 in
-     let size = 50 in
-     let spacing = 60 in
+    while Sdl.poll_event (Some event) do
+      handle_event event
+    done;
 
-     for i = 0 to 5 do
-       draw_tile r (x0 + (i * spacing)) y size
-     done;
+    Sdl.set_render_draw_color r 50 50 150 255 |> ignore;
+    Sdl.render_clear r |> ignore;
+    let x0 = 220 in
+    let y = 100 in
+    let size = 50 in
+    let spacing = 60 in
 
-     List.iter
-       (fun (t : Game_state.tile) ->
-         draw_tile_with_letter r font t.position_x t.position_y t.size t.letter;
+    for i = 0 to 5 do
+      draw_tile r (x0 + (i * spacing)) y size
+    done;
 
-         match backend_state.selected with
-         | Some sel when sel = t ->
-             Sdl.set_render_draw_color r 255 255 0 255 |> ignore;
-             draw_tile r t.position_x t.position_y t.size
-         | _ -> ())
-       backend_state.tiles);
+    match !global_backend with
+    | None -> ()
+    | Some be_ref ->
+        let be = !be_ref in
+        List.iter
+          (fun (t : Game_state.tile) ->
+            draw_tile_with_letter r font t.position_x t.position_y t.size
+              t.letter;
 
-    [ shuffle; clear; enter ]
-    |> List.iter (fun b ->
-        draw_button_with_text r font b.position_x b.position_y b.width b.height
-          b.text);
-    Sdl.render_present r;
-    Sdl.delay 16l;
-    if !current_state = GAMEPLAY then loop () else ()
+            match be.selected with
+            | Some sel when sel = t ->
+                Sdl.set_render_draw_color r 255 255 0 255 |> ignore;
+                draw_tile r t.position_x t.position_y t.size
+            | _ -> ())
+          be.tiles;
+
+        let time_left = Game_state.get_time_left be in
+        let timer_text =
+          render_text r font (Printf.sprintf "Time Left: %d" time_left)
+        in
+        Sdl.render_copy r timer_text
+          ~dst:(Sdl.Rect.create ~x:650 ~y:20 ~w:120 ~h:40)
+        |> ignore;
+
+        let score_tex =
+          render_text r font (Printf.sprintf "Current Score: %d" be.score)
+        in
+        Sdl.render_copy r score_tex
+          ~dst:(Sdl.Rect.create ~x:20 ~y:20 ~w:120 ~h:40)
+        |> ignore;
+
+        let input_str = "> " ^ !user_input in
+        let input_tex = render_text r font input_str in
+        let input_w = String.length input_str * 15 in
+        Sdl.render_copy r input_tex
+          ~dst:(Sdl.Rect.create ~x:250 ~y:480 ~w:input_w ~h:40)
+        |> ignore;
+
+        if Game_state.get_time_left be <= 0 then current_state := GAME_END;
+
+        [ shuffle; clear; enter ]
+        |> List.iter (fun b ->
+            draw_button_with_text r font b.position_x b.position_y b.width
+              b.height b.text);
+        Sdl.render_present r;
+        Sdl.delay 16l;
+        if !current_state = GAMEPLAY then loop () else ()
   in
   loop ()
 
