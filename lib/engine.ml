@@ -15,12 +15,15 @@ let read_dict (filename : string) : table =
 (** [to_dictionary] is a dictionary of the four data files *)
 let to_dictionary () : dictionary =
   [
-    "../data/len3.txt";
-    "../data/len4.txt";
-    "../data/len5.txt";
-    "../data/len6.txt";
+    (3, "data/len3.txt");
+    (4, "data/len4.txt");
+    (5, "data/len5.txt");
+    (6, "data/len6.txt");
   ]
-  |> List.map (fun str -> (Char.code str.[11] - Char.code '0', read_dict str))
+  |> List.map (fun (len, path) -> (len, read_dict path))
+
+(*[ "data/len3.txt"; "data/len4.txt"; "data/len5.txt"; "data/len6.txt" ]*)
+(*List.map (fun str -> (Char.code str.[11] - Char.code '0', read_dict str))*)
 
 (** [random_word] is a random string from [tbl]. *)
 let random_word (tbl : table) : string =
