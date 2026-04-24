@@ -398,58 +398,61 @@ let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
 let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
   let rec loop () =
-    Sdl.render_clear r |> ignore;
     let event = Sdl.Event.create () in
-    let rec process_events () =
-      if Sdl.poll_event (Some event) then (
-        handle_event event;
-        process_events ())
-      else ()
-    in
-    process_events ();
+
+    while Sdl.poll_event (Some event) do
+      handle_event event
+    done;
+
+    Sdl.render_clear r |> ignore;
     let clip_area = Sdl.Rect.create ~x:300 ~y:129 ~w:200 ~h:330 in
     Sdl.render_set_clip_rect r (Some clip_area) |> ignore;
-    let sample_score = 67 in
-    let output =
-      ("Score: " ^ string_of_int sample_score)
-      :: " " :: "Your words" :: sample_output
-    in
-    max_scroll := (List.length output + 3) * 20;
-    List.iteri
-      (fun i word ->
-        let text_tex = render_text r font word in
-        match Sdl.query_texture text_tex with
-        | Ok (_, _, (real_w, real_h)) ->
-            let line_y = 150 + (i * 40) - !scroll_y in
-            let text_rect =
-              Sdl.Rect.create
-                ~x:(400 - (real_w / 2))
-                ~y:line_y ~w:real_w ~h:real_h
-            in
-            Sdl.render_copy r text_tex ~dst:text_rect |> ignore;
-            Sdl.destroy_texture text_tex
-        | _ -> Sdl.destroy_texture text_tex)
-      output;
-    Sdl.render_set_clip_rect r None |> ignore;
 
-    let text = render_text r font "Time's Up!" in
-    let text_w = 300 in
-    let text_h = 69 in
-    let rect =
-      Sdl.Rect.create
-        ~x:(250 + ((300 - text_w) / 2))
-        ~y:(50 + ((69 - text_h) / 2))
-        ~w:text_w ~h:text_h
-    in
-    Sdl.render_copy r text ~dst:rect |> ignore;
-    Sdl.destroy_texture text;
-    draw_button_with_text r font restart.position_x restart.position_y
-      restart.width restart.height restart.text;
-    draw_button_with_text r font home.position_x home.position_y home.width
-      home.height home.text;
-    Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
-    Sdl.render_present r;
-    Sdl.delay 16l;
-    if !current_state = GAME_END then loop () else ()
+    match !global_backend with
+    | None -> ()
+    | Some be_ref ->
+        let be = !be_ref in
+
+        let output =
+          ("Score: " ^ string_of_int be.score)
+          :: " " :: "Your words" :: be.found_words
+        in
+        max_scroll := (List.length output + 3) * 20;
+        List.iteri
+          (fun i word ->
+            let text_tex = render_text r font word in
+            match Sdl.query_texture text_tex with
+            | Ok (_, _, (real_w, real_h)) ->
+                let line_y = 150 + (i * 40) - !scroll_y in
+                let text_rect =
+                  Sdl.Rect.create
+                    ~x:(400 - (real_w / 2))
+                    ~y:line_y ~w:real_w ~h:real_h
+                in
+                Sdl.render_copy r text_tex ~dst:text_rect |> ignore;
+                Sdl.destroy_texture text_tex
+            | _ -> Sdl.destroy_texture text_tex)
+          output;
+        Sdl.render_set_clip_rect r None |> ignore;
+
+        let text = render_text r font "Time's Up!" in
+        let text_w = 300 in
+        let text_h = 69 in
+        let rect =
+          Sdl.Rect.create
+            ~x:(250 + ((300 - text_w) / 2))
+            ~y:(50 + ((69 - text_h) / 2))
+            ~w:text_w ~h:text_h
+        in
+        Sdl.render_copy r text ~dst:rect |> ignore;
+        Sdl.destroy_texture text;
+        draw_button_with_text r font restart.position_x restart.position_y
+          restart.width restart.height restart.text;
+        draw_button_with_text r font home.position_x home.position_y home.width
+          home.height home.text;
+        Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
+        Sdl.render_present r;
+        Sdl.delay 16l;
+        if !current_state = GAME_END then loop () else ()
   in
   loop ()
