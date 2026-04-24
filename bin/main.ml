@@ -1,7 +1,12 @@
 open Gui
 open Tsdl
+open Final_project_git
+open Game_state
+open Engine
+open Renderer
 
 let () =
+  BatRandom.self_init ();
   match Sdl.init Sdl.Init.video with
   | Error (`Msg e) ->
       Sdl.log "Init error: %s" e;
@@ -25,13 +30,22 @@ let () =
                 | Error (`Msg e) -> failwith e
                 | Ok f -> f
               in
+
+              let dict = Engine.to_dictionary () in
+              let backend = ref (Game_state.initial_state dict) in
+
               let rec engine_loop () =
+                if !current_state = GAMEPLAY then (
+                  backend := Game_state.tick_timer !backend;
+                  if !backend.phase = RoundOver then current_state := GAME_END);
+
                 match !Gui.Renderer.current_state with
                 | START_SCREEN ->
                     Gui.Renderer.draw_start_scene w r font;
+                    backend := Game_state.initial_state dict;
                     engine_loop ()
                 | GAMEPLAY ->
-                    Gui.Renderer.draw_game_scene w r font;
+                    Renderer.draw_game_scene w r font !backend;
                     engine_loop ()
                 | GAME_END ->
                     Gui.Renderer.draw_end_game_scene w r font;
