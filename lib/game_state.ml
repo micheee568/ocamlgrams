@@ -29,18 +29,34 @@ type guess_result =
   | Duplicate
   | Invalid of string
 
+let tile_size = 50
+let tile_spacing = 60
+let x_val = 220
+let y_val = 100
 let round_duration_ms = 60000l
 
 (**[initial_state] is the initial state of the game when the user first starts
    playing*)
 let initial_state (dict : Engine.dictionary) : t =
+  let word, chars = Engine.get_word dict in
+  let scrambled = BatList.shuffle chars in
+
   {
     phase = Playing;
     deadline_ms = Int32.add (Sdl.get_ticks ()) round_duration_ms;
     score = 0;
     found_words = [];
-    secret = Engine.get_word dict;
-    tiles = failwith "TODO: fix this";
+    secret = (word, chars);
+    tiles =
+      List.mapi
+        (fun i c ->
+          {
+            letter = c;
+            position_x = x_val + (i * tile_spacing);
+            position_y = y_val;
+            size = tile_size;
+          })
+        scrambled;
     selected = None;
   }
 
