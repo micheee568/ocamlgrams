@@ -71,6 +71,33 @@ let home : button =
     height = 69;
   }
 
+let shuffle : button =
+  {
+    text = "shuffle";
+    position_x = 130;
+    position_y = 400;
+    width = 158;
+    height = 69;
+  }
+
+let clear : button =
+  {
+    text = "clear";
+    position_x = 330;
+    position_y = 400;
+    width = 158;
+    height = 69;
+  }
+
+let enter : button =
+  {
+    text = "enter";
+    position_x = 530;
+    position_y = 400;
+    width = 158;
+    height = 69;
+  }
+
 type tile_state = {
   tiles : tile list;
   selected : tile option;
@@ -89,7 +116,7 @@ let draw_button renderer x y width height =
 let word_to_tiles (chars : char list) : tile list =
   let spacing = 60 in
   let start_x = 220 in
-  let y = 100 in
+  let y = 275 in
 
   let size = 50 in
 
@@ -101,7 +128,7 @@ let state =
 
 let draw_tile renderer x y size =
   let rect = Sdl.Rect.create ~x ~y ~w:size ~h:size in
-  Sdl.set_render_draw_color renderer 255 255 255 255 |> ignore;
+  Sdl.set_render_draw_color renderer 211 211 211 255 |> ignore;
   Sdl.render_fill_rect renderer (Some rect) |> ignore
 
 let render_text renderer font text =
@@ -214,7 +241,7 @@ let handle_event (event : Sdl.event) =
 
 let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) (backend_state : Game_state.t) =
-    state := {tiles=backend_state.tiles; selected = None};
+  state := { tiles = backend_state.tiles; selected = None };
   let rec loop () =
     let event = Sdl.Event.create () in
     (let rec process_events () =
@@ -227,6 +254,15 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
 
      Sdl.set_render_draw_color r 50 50 150 255 |> ignore;
      Sdl.render_clear r |> ignore;
+     let x0 = 220 in
+     let y = 100 in
+     let size = 50 in
+     let spacing = 60 in
+
+     for i = 0 to 5 do
+       draw_tile r (x0 + (i * spacing)) y size
+     done;
+
      List.iter
        (fun (t : Game_state.tile) ->
          draw_tile_with_letter r font t.position_x t.position_y t.size t.letter;
@@ -238,6 +274,10 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
          | _ -> ())
        backend_state.tiles);
 
+    [ shuffle; clear; enter ]
+    |> List.iter (fun b ->
+        draw_button_with_text r font b.position_x b.position_y b.width b.height
+          b.text);
     Sdl.render_present r;
     Sdl.delay 16l;
     if !current_state = GAMEPLAY then loop () else ()
@@ -269,16 +309,13 @@ let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
       else ()
     in
     process_events ();
-    draw_tile_with_letter r font 10 50 69 'O';
-    draw_tile_with_letter r font 89 50 69 'C';
-    draw_tile_with_letter r font 168 50 69 'A';
-    draw_tile_with_letter r font 247 50 69 'M';
-    draw_tile_with_letter r font 326 50 69 'L';
-    draw_tile_with_letter r font 405 50 69 'G';
-    draw_tile_with_letter r font 484 50 69 'R';
-    draw_tile_with_letter r font 563 50 69 'A';
-    draw_tile_with_letter r font 642 50 69 'M';
-    draw_tile_with_letter r font 721 50 69 'S';
+    let start_x = 10 in
+    let spacing = 79 in
+    let y = 50 in
+    let size = 69 in
+    [ 'O'; 'C'; 'A'; 'M'; 'L'; 'G'; 'R'; 'A'; 'M'; 'S' ]
+    |> List.mapi (fun i c -> (start_x + (i * spacing), c))
+    |> List.iter (fun (x, c) -> draw_tile_with_letter r font x y size c);
     (match texture with
     | Some tex ->
         begin match Sdl.query_texture tex with
