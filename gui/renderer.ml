@@ -12,28 +12,8 @@ type game_state =
 
 let scroll_y = ref 0
 let max_scroll = ref 500
-let current_state = ref GAME_END
+let current_state = ref START_SCREEN
 let word_array_to_string (lst : string list) = String.concat "\n" lst
-
-let sample_output =
-  [
-    "oak";
-    "brim";
-    "tiger";
-    "slate";
-    "pond";
-    "crisp";
-    "ember";
-    "flux";
-    "grove";
-    "mint";
-    "shard";
-    "plume";
-    "rivet";
-    "stone";
-    "caper";
-  ]
-
 let user_input = ref ""
 let global_dict = ref []
 let global_backend = ref None
@@ -66,7 +46,15 @@ let restart : button =
     position_y = 481;
     width = 158;
     height = 69;
-    on_click = (fun () -> current_state := GAMEPLAY);
+    on_click =
+      (fun () ->
+        match !global_backend with
+        | Some be_ref -> be_ref := Game_state.initial_state !global_dict
+        | None ->
+            ();
+            user_input := "";
+            scroll_y := 0;
+            current_state := GAMEPLAY);
   }
 
 let home : button =
