@@ -12,27 +12,9 @@ type game_state =
 
 let scroll_y = ref 0
 let max_scroll = ref 500
-let current_state = ref GAME_END
+let current_state = ref START_SCREEN
 let word_array_to_string (lst : string list) = String.concat "\n" lst
 
-let sample_output =
-  [
-    "oak";
-    "brim";
-    "tiger";
-    "slate";
-    "pond";
-    "crisp";
-    "ember";
-    "flux";
-    "grove";
-    "mint";
-    "shard";
-    "plume";
-    "rivet";
-    "stone";
-    "caper";
-  ]
 
 let user_input = ref ""
 let global_dict = ref []
@@ -247,24 +229,29 @@ let handle_event (event : Sdl.event) =
           then current_state := GAMEPLAY
       | _ -> ())
   | GAME_END -> (
-      match Sdl.Event.get event Sdl.Event.typ with
-      | e when e = Sdl.Event.quit -> exit 0
-      | e when e = Sdl.Event.mouse_wheel ->
+    match Sdl.Event.get event Sdl.Event.typ with
+    | e when e = Sdl.Event.quit -> exit 0
+    | e when e = Sdl.Event.mouse_wheel ->
           let delta = Sdl.Event.get event Sdl.Event.mouse_wheel_y in
           scroll_y := !scroll_y - (delta * 20);
           if !scroll_y < 0 then scroll_y := 0;
           if !scroll_y > !max_scroll then scroll_y := !max_scroll
-      | e when e = Sdl.Event.mouse_button_down ->
-          let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
-          let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
-          if
-            is_inside x y restart.position_x restart.position_y restart.width
-              restart.height
-          then current_state := GAMEPLAY
-          else if
-            is_inside x y home.position_x home.position_y home.width home.height
-          then current_state := START_SCREEN
-      | _ -> ())
+    | e when e = Sdl.Event.mouse_button_down ->
+        let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
+        let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
+        
+        if is_inside x y restart.position_x restart.position_y restart.width restart.height then 
+          begin
+            (match !global_backend with
+             | Some be_ref -> be_ref := Game_state.initial_state !global_dict
+             | None -> ());
+            user_input := "";
+            scroll_y := 0;
+            current_state := GAMEPLAY
+          end
+        else if is_inside x y home.position_x home.position_y home.width home.height then 
+          current_state := START_SCREEN
+    | _ -> ())
 
 let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
