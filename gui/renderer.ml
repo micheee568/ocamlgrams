@@ -46,6 +46,7 @@ type button = {
   position_y : int;
   width : int;
   height : int;
+  on_click : unit -> unit;
 }
 
 let start : button =
@@ -55,6 +56,7 @@ let start : button =
     position_y = 481;
     width = 158;
     height = 69;
+    on_click = (fun () -> current_state := GAMEPLAY);
   }
 
 let restart : button =
@@ -64,6 +66,7 @@ let restart : button =
     position_y = 481;
     width = 158;
     height = 69;
+    on_click = (fun () -> current_state := GAMEPLAY);
   }
 
 let home : button =
@@ -73,6 +76,7 @@ let home : button =
     position_y = 481;
     width = 158;
     height = 69;
+    on_click = (fun () -> current_state := START_SCREEN);
   }
 
 let shuffle : button =
@@ -82,6 +86,7 @@ let shuffle : button =
     position_y = 400;
     width = 158;
     height = 69;
+    on_click = (fun () -> ());
   }
 
 let clear : button =
@@ -91,6 +96,7 @@ let clear : button =
     position_y = 400;
     width = 158;
     height = 69;
+    on_click = (fun () -> ());
   }
 
 let enter : button =
@@ -100,7 +106,10 @@ let enter : button =
     position_y = 400;
     width = 158;
     height = 69;
+    on_click = (fun () -> ());
   }
+
+let buttons = ref [ start; restart; home; shuffle; clear; enter ]
 
 type tile_state = {
   tiles : tile list;
@@ -114,7 +123,14 @@ let setup_engine dict backend_ref =
 let make_tile letter x y size = { letter; position_x = x; position_y = y; size }
 
 let make_button t x y width height =
-  { text = t; position_x = x; position_y = y; width; height }
+  {
+    text = t;
+    position_x = x;
+    position_y = y;
+    width;
+    height;
+    on_click = (fun () -> ());
+  }
 
 let draw_button renderer x y width height =
   let rect = Sdl.Rect.create ~x ~y ~w:width ~h:height in
@@ -199,6 +215,13 @@ let drag_tile (x : int) (y : int) ts : unit =
         t.position_y <- y)
   | _ -> ()
 
+let handle_click x y =
+  List.iter
+    (fun b ->
+      if is_inside x y b.position_x b.position_y b.width b.height then
+        b.on_click ())
+    !buttons
+
 let handle_event (event : Sdl.event) =
   match !current_state with
   | GAMEPLAY -> (
@@ -241,10 +264,7 @@ let handle_event (event : Sdl.event) =
       | e when e = Sdl.Event.mouse_button_down ->
           let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
           let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
-          if
-            is_inside x y start.position_x start.position_y start.width
-              start.height
-          then current_state := GAMEPLAY
+          handle_click x y
       | _ -> ())
   | GAME_END -> (
       match Sdl.Event.get event Sdl.Event.typ with
@@ -257,13 +277,7 @@ let handle_event (event : Sdl.event) =
       | e when e = Sdl.Event.mouse_button_down ->
           let x = Sdl.Event.get event Sdl.Event.mouse_button_x in
           let y = Sdl.Event.get event Sdl.Event.mouse_button_y in
-          if
-            is_inside x y restart.position_x restart.position_y restart.width
-              restart.height
-          then current_state := GAMEPLAY
-          else if
-            is_inside x y home.position_x home.position_y home.width home.height
-          then current_state := START_SCREEN
+          handle_click x y
       | _ -> ())
 
 let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
