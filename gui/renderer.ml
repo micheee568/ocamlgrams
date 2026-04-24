@@ -37,35 +37,23 @@ type button = {
   on_click : unit -> unit;
 }
 
-(* Start button for home screen *)
-let start : button =
-  {
-    text = "start";
-    position_x = 168;
-    position_y = 481;
-    width = 158;
-    height = 69;
-    on_click = (fun () -> current_state := GAMEPLAY);
-  }
+(** [make_button] makes a button with a given [text], [x], [y] coordinate, [width], and [height] *)
+let make_button t x y width height on_click =
+  { text = t; position_x = x; position_y = y; width; height; on_click }
+
+  (* Start button for home screen *)
+let start =
+  make_button "start" 168 481 158 69 (fun () -> current_state := GAMEPLAY)
 
 (* Restart button for game end screen *)
-let restart : button =
-  {
-    text = "restart";
-    position_x = 168;
-    position_y = 481;
-    width = 158;
-    height = 69;
-    on_click =
-      (fun () ->
-        match !global_backend with
-        | Some be_ref -> be_ref := Game_state.initial_state !global_dict
-        | None ->
-            ();
-            user_input := "";
-            scroll_y := 0;
-            current_state := GAMEPLAY);
-  }
+let restart =
+  make_button "restart" 168 481 158 69 (fun () ->
+      (match !global_backend with
+      | Some be_ref -> be_ref := Game_state.initial_state !global_dict
+      | None -> ());
+      user_input := "";
+      scroll_y := 0;
+      current_state := GAMEPLAY)
 
 (* Home button for game end screen *)
 let home : button =
@@ -124,17 +112,6 @@ let setup_engine dict backend_ref =
 
 (** [make_tile] makes a tile with a given [letter], [x], [y] coordinate and [size] *)
 let make_tile letter x y size = { letter; position_x = x; position_y = y; size }
-
-(** [make_button] makes a button with a given [text], [x], [y] coordinate, [width], and [height] *)
-let make_button t x y width height =
-  {
-    text = t;
-    position_x = x;
-    position_y = y;
-    width;
-    height;
-    on_click = (fun () -> ());
-  }
 
 (** [draw_button] makes a button with a given [renderer], [x], [y] coordinate, [width], and [height] *)
 let draw_button renderer x y width height =
