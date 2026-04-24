@@ -33,6 +33,7 @@ let () =
 
               let dict = Engine.to_dictionary () in
               let backend = ref (Game_state.initial_state dict) in
+              Renderer.setup_engine dict backend;
 
               let rec engine_loop () =
                 if !current_state = GAMEPLAY then (
@@ -45,14 +46,13 @@ let () =
                     backend := Game_state.initial_state dict;
                     engine_loop ()
                 | GAMEPLAY ->
-                    Renderer.draw_game_scene w r font !backend;
+                    Renderer.draw_game_scene w r font;
                     engine_loop ()
                 | GAME_END ->
                     Gui.Renderer.draw_end_game_scene w r font;
                     engine_loop ()
               in
               engine_loop () |> ignore;
-              (* Cleanup happens ONLY when the engine_loop finally stops *)
               Tsdl_ttf.Ttf.quit ();
               Sdl.destroy_renderer r;
               Sdl.destroy_window w;
