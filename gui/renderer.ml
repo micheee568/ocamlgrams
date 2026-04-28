@@ -5,12 +5,30 @@ open Game_state
 
 [@@@warning "-21"]
 
+(* different state of the game. used for switching screens *)
 type game_state =
   | START_SCREEN
   | GAME_MODE
   | GAMEPLAY
   | GAME_END
 
+(* used for scroll in game end screen *)
+let scroll_y = ref 0
+(* used for scroll in game end screen *)
+let max_scroll = ref 500
+(* different state of the game. used for switching screens *)
+let current_state = ref START_SCREEN
+(* keeps track of typed user guesses *)
+let user_input = ref ""
+(* dictionary of valid words *)
+let global_dict = ref []
+(* backend of the game *)
+let global_backend = ref None
+
+(* Game_state tile type with a character, x and y position and a size of the tile *)
+type tile = Final_project_git.Game_state.tile
+
+(* Button with text, x y position, width, height and an on_cick variable *)
 type button = {
   text : string;
   position_x : int;
@@ -29,9 +47,11 @@ let word_length = ref 7
 let global_dict = ref []
 let global_backend = ref None
 
+(** [make_button] makes a button with a given [text], [x], [y] coordinate, [width], and [height] *)
 let make_button t x y width height on_click =
   { text = t; position_x = x; position_y = y; width; height; on_click }
 
+  (* Start button for home screen *)
 let score_event () =
   match !global_backend with
   | Some be_ref ->
@@ -42,6 +62,7 @@ let score_event () =
 let start =
   make_button "start" 168 481 158 69 (fun () -> current_state := GAME_MODE)
 
+(* Restart button for game end screen *)
 let restart =
   make_button "restart" 168 481 158 69 (fun () ->
       (match !global_backend with
@@ -51,6 +72,52 @@ let restart =
       scroll_y := 0;
       current_state := GAMEPLAY)
 
+(* Home button for game end screen *)
+let home : button =
+  {
+    text = "home";
+    position_x = 484;
+    position_y = 481;
+    width = 158;
+    height = 69;
+    on_click = (fun () -> current_state := START_SCREEN);
+  }
+(* Shuffle button for gameplay screen *)
+let shuffle : button =
+  {
+    text = "shuffle";
+    position_x = 130;
+    position_y = 400;
+    width = 158;
+    height = 69;
+    on_click = (fun () -> ());
+  }
+(* Clear button for gameplay screen *)
+let clear : button =
+  {
+    text = "clear";
+    position_x = 330;
+    position_y = 400;
+    width = 158;
+    height = 69;
+    on_click = (fun () -> ());
+  }
+(* Enter button for gameplay screen *)
+let enter : button =
+  {
+    text = "enter";
+    position_x = 530;
+    position_y = 400;
+    width = 158;
+    height = 69;
+    on_click = (fun () -> ());
+  }
+
+(* All buttons for out entire game *)
+let buttons = ref [ start; restart; home; shuffle; clear; enter ]
+
+
+(* The states of all the tiles in gameplay *)
 let home =
   make_button "home" 484 481 158 69 (fun () -> current_state := START_SCREEN)
 
@@ -58,18 +125,21 @@ type tile_state = {
   tiles : tile list;
   selected : tile option;
 }
-
+(** [setup_engine] sets up the engine with a given [dict] and [backend_ref] *)
 let setup_engine dict backend_ref =
   global_dict := dict;
   global_backend := Some backend_ref
 
+(** [make_tile] makes a tile with a given [letter], [x], [y] coordinate and [size] *)
 let make_tile letter x y size = { letter; position_x = x; position_y = y; size }
 
+(** [draw_button] makes a button with a given [renderer], [x], [y] coordinate, [width], and [height] *)
 let draw_button renderer x y width height =
   let rect = Sdl.Rect.create ~x ~y ~w:width ~h:height in
   Sdl.set_render_draw_color renderer 255 255 255 255 |> ignore;
   Sdl.render_fill_rect renderer (Some rect) |> ignore
 
+(** [word_to_tiles] makes a tile list with a given character list [chars] *)
 let word_to_tiles (chars : char list) : tile list =
   let spacing = 60 in
   let start_x = 220 in
@@ -79,11 +149,18 @@ let word_to_tiles (chars : char list) : tile list =
 
   List.mapi (fun i c -> make_tile c (start_x + (i * spacing)) y size) chars
 
+(* defines the state of the tiles in gameplay, whether they were selected by the player *)
+let state =
+  ref
+    { tiles = word_to_tiles [ ' '; ' '; ' '; ' '; ' '; ' ' ]; selected = None }
+
+(** [draw_tile] draws a tile with a given [renderer], [x], [y] coordinate, and [size] *)
 let draw_tile renderer x y size =
   let rect = Sdl.Rect.create ~x ~y ~w:size ~h:size in
   Sdl.set_render_draw_color renderer 211 211 211 255 |> ignore;
   Sdl.render_fill_rect renderer (Some rect) |> ignore
 
+(** [render_text] renders text on screen with a given [renderer], [font], and [text] *)
 let render_text renderer font text =
   let color = Sdl.Color.create ~r:0 ~g:0 ~b:0 ~a:255 in
   match Tsdl_ttf.Ttf.render_text_solid font text color with
@@ -95,6 +172,7 @@ let render_text renderer font text =
           Sdl.free_surface surface;
           texture)
 
+(** [draw_button_with_text] draws a button with text using [draw_button] and [render_text] *)
 let draw_button_with_text renderer font x y width height t =
   (* first add the tile in place *)
   draw_button renderer x y width height;
@@ -111,6 +189,7 @@ let draw_button_with_text renderer font x y width height t =
   Sdl.render_copy renderer text ~dst:rect |> ignore;
   Sdl.destroy_texture text
 
+(** [draw_tile_with_text] draws a tile with text using [draw_tile] and [render_text] *)
 let draw_tile_with_letter renderer font x y size letter =
   (* first add the tile in place *)
   draw_tile renderer x y size;
@@ -125,9 +204,18 @@ let draw_tile_with_letter renderer font x y size letter =
   Sdl.render_copy renderer text ~dst:rect |> ignore;
   Sdl.destroy_texture text
 
+(** [is_inside] checks if a click located at [click_x], [click_y] is inside a 
+  specified bound that is specified by a starting [x], [y] coordinate, 
+a width [w] and a height [h]*)
 let is_inside (click_x : int) (click_y : int) (x : int) (y : int) (w : int)
     (h : int) : bool =
   click_x >= x && click_x <= x + w && click_y >= y && click_y <= y + h
+(** [check_tile] checks to see if an [x], [y] coordinate is inside a tile in [tiles] *)
+let check_tile (tiles : tile list) (x : int) (y : int) : tile option =
+  List.find_opt
+    (fun (t : tile) -> is_inside x y t.position_x t.position_y t.size t.size)
+    tiles
+(** [on_screen] checks to see if an [x], [y] coordinate is inside the screen *)
 
 (* let check_tile (tiles : tile list) (x : int) (y : int) : tile option =
    List.find_opt (fun (t : tile) -> is_inside x y t.position_x t.position_y
@@ -135,6 +223,15 @@ let is_inside (click_x : int) (click_y : int) (x : int) (y : int) (w : int)
 
 let on_screen x y = x >= 0 && x <= 750 && y >= 0 && y <= 550
 
+(** [drag_tile] checks to see if an [x], [y] coordinate is inside the screen *)
+let drag_tile (x : int) (y : int) ts : unit =
+  match ts.selected with
+  | Some t ->
+      if on_screen x y then (
+        t.position_x <- x;
+        t.position_y <- y)
+  | _ -> ()
+(** [handle_click] checks to see if click specified by the [x], [y] coordinate is inside one of the buttons in the game *)
 let shuffle =
   make_button "shuffle" 130 400 158 69 (fun () ->
       match !global_backend with
@@ -188,10 +285,12 @@ let handle_click x y =
         b.on_click ())
     active_buttons
 
+(** [get_mouse_position] gets the position of a mouse click [event] *)
 let get_mouse_position event =
   ( Sdl.Event.get event Sdl.Event.mouse_button_x,
     Sdl.Event.get event Sdl.Event.mouse_button_y )
 
+(** [handle_event] handles an [event] that occurs in the game *)
 let handle_event (event : Sdl.event) =
   match !current_state with
   | GAMEPLAY -> (
@@ -241,7 +340,7 @@ let handle_event (event : Sdl.event) =
           let x, y = get_mouse_position event in
           handle_click x y
       | _ -> ())
-
+(** [draw_game_scene] draws the gameplay scene with the given window [w], renderer [r], and [font] *)
 let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
   let rec loop () =
@@ -306,6 +405,7 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
   in
   loop ()
 
+(** [draw_start_scene] draws the start scene with the given window [w], renderer [r], and [font] *)
 let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
   let texture =
@@ -365,6 +465,7 @@ let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
   | Some t -> Sdl.destroy_texture t
   | None -> ()
 
+(** [draw_end_game_scene] draws the game end scene with the given window [w], renderer [r], and [font] *)
 let draw_choose_game_mode_scene w r font =
   let title_tex = render_text r font "Select the gamemode you want to play" in
 
