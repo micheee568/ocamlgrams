@@ -104,3 +104,16 @@ let reset_round (dict : Engine.dictionary) (state : t) : t =
 let get_time_left (state : t) : int =
   let difference = Int32.sub state.deadline_ms (Sdl.get_ticks ()) in
   max 0 (Int32.to_int difference / 1000)
+
+let shuffle_tiles (tiles : tile list) : tile list =
+  let letters = List.map (fun t -> t.letter) tiles in
+  let arr = Array.of_list letters in
+  let n = Array.length arr in
+  for i = n - 1 downto 1 do
+    let j = Random.int (i + 1) in
+    let tmp = arr.(i) in
+    arr.(i) <- arr.(j);
+    arr.(j) <- tmp
+  done;
+  let shuffled = Array.to_list arr in
+  List.map2 (fun t l -> { t with letter = l }) tiles shuffled

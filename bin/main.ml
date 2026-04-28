@@ -40,13 +40,16 @@ let () =
                   backend := Game_state.tick_timer !backend;
                   if !backend.phase = RoundOver then current_state := GAME_END);
 
-                match !Gui.Renderer.current_state with
+                match !current_state with
                 | START_SCREEN ->
                     Gui.Renderer.draw_start_scene w r font;
                     backend := Game_state.initial_state dict;
                     engine_loop ()
                 | GAMEPLAY ->
                     Renderer.draw_game_scene w r font;
+                    engine_loop ()
+                | GAME_MODE ->
+                    Renderer.draw_choose_game_mode_scene w r font;
                     engine_loop ()
                 | GAME_END ->
                     Gui.Renderer.draw_end_game_scene w r font;

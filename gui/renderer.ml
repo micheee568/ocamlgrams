@@ -7,18 +7,9 @@ open Game_state
 
 type game_state =
   | START_SCREEN
+  | GAME_MODE
   | GAMEPLAY
   | GAME_END
-
-let scroll_y = ref 0
-let max_scroll = ref 500
-let current_state = ref START_SCREEN
-let word_array_to_string (lst : string list) = String.concat "\n" lst
-let user_input = ref ""
-let global_dict = ref []
-let global_backend = ref None
-
-type tile = Final_project_git.Game_state.tile
 
 type button = {
   text : string;
@@ -29,11 +20,27 @@ type button = {
   on_click : unit -> unit;
 }
 
+let scroll_y = ref 0
+let max_scroll = ref 500
+let current_state = ref START_SCREEN
+let word_array_to_string (lst : string list) = String.concat "\n" lst
+let user_input = ref ""
+let word_length = ref 7
+let global_dict = ref []
+let global_backend = ref None
+
 let make_button t x y width height on_click =
   { text = t; position_x = x; position_y = y; width; height; on_click }
 
+let score_event () =
+  match !global_backend with
+  | Some be_ref ->
+      let _ = Game_state.process_guess !user_input !global_dict !be_ref in
+      user_input := ""
+  | None -> ()
+
 let start =
-  make_button "start" 168 481 158 69 (fun () -> current_state := GAMEPLAY)
+  make_button "start" 168 481 158 69 (fun () -> current_state := GAME_MODE)
 
 let restart =
   make_button "restart" 168 481 158 69 (fun () ->
@@ -46,11 +53,6 @@ let restart =
 
 let home =
   make_button "home" 484 481 158 69 (fun () -> current_state := START_SCREEN)
-
-let shuffle = make_button "shuffle" 130 400 158 69 (fun () -> ())
-let clear = make_button "clear" 330 400 158 69 (fun () -> ())
-let enter = make_button "enter" 530 400 158 69 (fun () -> ())
-let buttons = ref [ start; restart; home; shuffle; clear; enter ]
 
 type tile_state = {
   tiles : tile list;
@@ -76,10 +78,6 @@ let word_to_tiles (chars : char list) : tile list =
   let size = 50 in
 
   List.mapi (fun i c -> make_tile c (start_x + (i * spacing)) y size) chars
-
-let state =
-  ref
-    { tiles = word_to_tiles [ ' '; ' '; ' '; ' '; ' '; ' ' ]; selected = None }
 
 let draw_tile renderer x y size =
   let rect = Sdl.Rect.create ~x ~y ~w:size ~h:size in
@@ -131,27 +129,64 @@ let is_inside (click_x : int) (click_y : int) (x : int) (y : int) (w : int)
     (h : int) : bool =
   click_x >= x && click_x <= x + w && click_y >= y && click_y <= y + h
 
-let check_tile (tiles : tile list) (x : int) (y : int) : tile option =
-  List.find_opt
-    (fun (t : tile) -> is_inside x y t.position_x t.position_y t.size t.size)
-    tiles
+(* let check_tile (tiles : tile list) (x : int) (y : int) : tile option =
+   List.find_opt (fun (t : tile) -> is_inside x y t.position_x t.position_y
+   t.size t.size) tiles *)
 
 let on_screen x y = x >= 0 && x <= 750 && y >= 0 && y <= 550
 
-let drag_tile (x : int) (y : int) ts : unit =
-  match ts.selected with
-  | Some t ->
-      if on_screen x y then (
-        t.position_x <- x;
-        t.position_y <- y)
-  | _ -> ()
+let shuffle =
+  make_button "shuffle" 130 400 158 69 (fun () ->
+      match !global_backend with
+      | None -> ()
+      | Some be_ref ->
+          let be = !be_ref in
+          let shuffled = Game_state.shuffle_tiles be.tiles in
+          be_ref := { be with tiles = shuffled })
+
+let clear = make_button "clear" 330 400 158 69 (fun () -> user_input := "")
+let enter = make_button "enter" 530 400 158 69 (fun () -> score_event ())
+
+let six_letter_button =
+  make_button "6 Letters" 168 481 158 69 (fun () ->
+      current_state := GAMEPLAY;
+      word_length := 6)
+
+let seven_letter_button =
+  make_button "7 Letters" 484 481 158 69 (fun () ->
+      current_state := GAMEPLAY;
+      word_length := 7)
+
+let start_buttons = [ start ]
+let game_mode_buttons = [ six_letter_button; seven_letter_button ]
+let gameplay_buttons = [ shuffle; clear; enter ]
+let end_buttons = [ restart; home ]
+
+let draw_board_slots renderer =
+  let size = 50 in
+  let tile_spacing = 60 in
+  let n = !word_length in
+  let x0 = 220 in
+  let y = 100 in
+
+  for i = 0 to n - 1 do
+    let x = x0 + (i * tile_spacing) in
+    draw_tile renderer x y size
+  done
 
 let handle_click x y =
+  let active_buttons =
+    match !current_state with
+    | START_SCREEN -> start_buttons
+    | GAME_MODE -> game_mode_buttons
+    | GAMEPLAY -> gameplay_buttons
+    | GAME_END -> end_buttons
+  in
   List.iter
     (fun b ->
       if is_inside x y b.position_x b.position_y b.width b.height then
         b.on_click ())
-    !buttons
+    active_buttons
 
 let get_mouse_position event =
   ( Sdl.Event.get event Sdl.Event.mouse_button_x,
@@ -165,14 +200,7 @@ let handle_event (event : Sdl.event) =
       | e when e = Sdl.Event.key_down ->
           let key = Sdl.Event.get event Sdl.Event.keyboard_keycode in
 
-          if key = Sdl.K.return then
-            match !global_backend with
-            | Some be_ref ->
-                let _ =
-                  Game_state.process_guess !user_input !global_dict !be_ref
-                in
-                user_input := ""
-            | None -> ()
+          if key = Sdl.K.return then score_event ()
           else if key = Sdl.K.backspace then (
             if String.length !user_input > 0 then
               user_input :=
@@ -183,15 +211,18 @@ let handle_event (event : Sdl.event) =
               user_input := !user_input ^ String.lowercase_ascii name
       | e when e = Sdl.Event.mouse_button_down ->
           let x, y = get_mouse_position event in
-          let clicked = check_tile !state.tiles x y in
-          state := { !state with selected = clicked }
-      | e when e = Sdl.Event.mouse_motion ->
-          let x, y = get_mouse_position event in
-          drag_tile x y !state
-      | e when e = Sdl.Event.mouse_button_up ->
-          state := { !state with selected = None }
+          handle_click x y
+      | e when e = Sdl.Event.mouse_motion -> ()
+      | e when e = Sdl.Event.mouse_button_up -> ()
       | _ -> ())
   | START_SCREEN -> (
+      match Sdl.Event.get event Sdl.Event.typ with
+      | e when e = Sdl.Event.quit -> exit 0
+      | e when e = Sdl.Event.mouse_button_down ->
+          let x, y = get_mouse_position event in
+          handle_click x y
+      | _ -> ())
+  | GAME_MODE -> (
       match Sdl.Event.get event Sdl.Event.typ with
       | e when e = Sdl.Event.quit -> exit 0
       | e when e = Sdl.Event.mouse_button_down ->
@@ -222,14 +253,8 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
 
     Sdl.set_render_draw_color r 50 50 150 255 |> ignore;
     Sdl.render_clear r |> ignore;
-    let x0 = 220 in
-    let y = 100 in
-    let size = 50 in
-    let spacing = 60 in
 
-    for i = 0 to 5 do
-      draw_tile r (x0 + (i * spacing)) y size
-    done;
+    draw_board_slots r;
 
     match !global_backend with
     | None -> ()
@@ -339,6 +364,38 @@ let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
   match texture with
   | Some t -> Sdl.destroy_texture t
   | None -> ()
+
+let draw_choose_game_mode_scene w r font =
+  let title_tex = render_text r font "Select the gamemode you want to play" in
+
+  let rec loop () =
+    let event = Sdl.Event.create () in
+
+    while Sdl.poll_event (Some event) do
+      handle_event event
+    done;
+
+    Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
+    Sdl.render_clear r |> ignore;
+
+    let rect = Sdl.Rect.create ~x:250 ~y:50 ~w:300 ~h:69 in
+    Sdl.render_copy r title_tex ~dst:rect |> ignore;
+
+    draw_button_with_text r font six_letter_button.position_x
+      six_letter_button.position_y six_letter_button.width
+      six_letter_button.height six_letter_button.text;
+
+    draw_button_with_text r font seven_letter_button.position_x
+      seven_letter_button.position_y seven_letter_button.width
+      seven_letter_button.height seven_letter_button.text;
+
+    Sdl.render_present r;
+    Sdl.delay 16l;
+
+    if !current_state = GAME_MODE then loop ()
+  in
+
+  loop ()
 
 let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
