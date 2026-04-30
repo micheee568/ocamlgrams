@@ -32,7 +32,7 @@ let () =
               in
 
               let dict = Engine.to_dictionary () in
-              let backend = ref (Game_state.initial_state dict) in
+              let backend = ref (Game_state.initial_state dict !Renderer.word_length) in
               Renderer.setup_engine dict backend;
 
               let rec engine_loop () =
@@ -43,7 +43,7 @@ let () =
                 match !current_state with
                 | START_SCREEN ->
                     Gui.Renderer.draw_start_scene w r font;
-                    backend := Game_state.initial_state dict;
+                    backend := Game_state.initial_state dict !Renderer.word_length;
                     engine_loop ()
                 | GAMEPLAY ->
                     Renderer.draw_game_scene w r font;

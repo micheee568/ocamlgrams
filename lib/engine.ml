@@ -31,8 +31,8 @@ let random_word (tbl : table) : string =
   if Hashtbl.length tbl = 0 then failwith "random_word: empty table"
   else BatRandom.choice (BatHashtbl.keys tbl)
 
-(** [get_word] is a random six letter word and a list of its letters 
-NOTE: Need to get the game state in this, with word length*)
+(** [get_word] is a random six letter word and a list of its letters NOTE: Need
+    to get the game state in this, with word length*)
 let get_word (dict : dictionary) (len : int) : secret =
   let fn =
     match len with
@@ -45,9 +45,9 @@ let get_word (dict : dictionary) (len : int) : secret =
   let chars = BatString.to_list word in
   (word, chars)
 
-(** [valid_length] is if n is between 3 and 6. NOTE: figure out whether we are
-    including two letter words.*)
-let valid_length (len : int) : bool = if len > 2 && len < 7 then true else false
+(** [valid_length] is if n is between 3 and the game mode length. *)
+let valid_length (len : int) (secret_len : int) : bool =
+  len > 2 && len <= secret_len
 
 (** [valid_letters] is whether the [g] is a valid configuration of [s]. NOTE:
     Totally could have array be a part of game state so we don't have to remake
@@ -76,7 +76,9 @@ let valid_letters (g : guess) (s : secret) : bool =
 let is_valid_guess (g : guess) (s : secret) (dict : dictionary) : bool * string
     =
   let len = List.length (snd g) in
-  if not (valid_length len) then (false, "words must be between 3 and 6 letters")
+  let secret_len = String.length (fst s) in
+  if not (valid_length len secret_len) then
+    (false, Printf.sprintf "words must be between 3 and %d letters" secret_len)
   else if not (valid_letters g s) then
     (false, "not a proper orientation of the given letters")
   else
@@ -95,4 +97,5 @@ let score (g : guess) (s : secret) : int =
   | 4 -> 400
   | 5 -> 1200
   | 6 -> if is_secret g s then 2100 else 2000
+  | 7 -> if is_secret g s then 3300 else 3000
   | _ -> failwith "is_secret invalid guess length"

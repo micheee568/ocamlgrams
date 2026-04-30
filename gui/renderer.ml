@@ -66,7 +66,7 @@ let start =
 let restart =
   make_button "restart" 168 481 158 69 (fun () ->
       (match !global_backend with
-      | Some be_ref -> be_ref := Game_state.initial_state !global_dict
+      | Some be_ref -> be_ref := Game_state.initial_state !global_dict !word_length
       | None -> ());
       user_input := "";
       scroll_y := 0;
