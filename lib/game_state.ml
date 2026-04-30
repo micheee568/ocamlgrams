@@ -38,7 +38,7 @@ let round_duration_ms = 60000l
 (**[initial_state] is the initial state of the game when the user first starts
    playing*)
 let initial_state (dict : Engine.dictionary) : t =
-  let word, chars = Engine.get_word dict in
+  let word, chars = Engine.get_word dict 6 in
   let scrambled = BatList.shuffle chars in
 
   {
@@ -96,7 +96,7 @@ let reset_round (dict : Engine.dictionary) (state : t) : t =
     phase = Playing;
     deadline_ms = Int32.add (Sdl.get_ticks ()) round_duration_ms;
     found_words = [];
-    secret = Engine.get_word dict;
+    secret = Engine.get_word dict 6;
     tiles = failwith "TODO: fix this";
     selected = None;
   }
