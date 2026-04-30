@@ -19,6 +19,7 @@ let to_dictionary () : dictionary =
     (4, "data/len4.txt");
     (5, "data/len5.txt");
     (6, "data/len6.txt");
+    (7, "data/len7.txt");
   ]
   |> List.map (fun (len, path) -> (len, read_dict path))
 
@@ -30,9 +31,16 @@ let random_word (tbl : table) : string =
   if Hashtbl.length tbl = 0 then failwith "random_word: empty table"
   else BatRandom.choice (BatHashtbl.keys tbl)
 
-(** [get_word] is a random six letter word and a list of its letters *)
-let get_word (dict : dictionary) : secret =
-  let tbl = List.assoc 6 dict in
+(** [get_word] is a random six letter word and a list of its letters 
+NOTE: Need to get the game state in this, with word length*)
+let get_word (dict : dictionary) (len : int) : secret =
+  let fn =
+    match len with
+    | 6 -> "data/len6_keys.txt"
+    | 7 -> "data/len7_keys.txt"
+    | _ -> failwith "get_word not valid length"
+  in
+  let tbl = read_dict fn in
   let word = random_word tbl in
   let chars = BatString.to_list word in
   (word, chars)
