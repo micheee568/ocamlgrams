@@ -336,6 +336,19 @@ let handle_event (event : Sdl.event) =
 (** [draw_game_scene] draws the gameplay scene with the given window [w], renderer [r], and [font] *)
 let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
+
+  let texture =
+    match Image.load "assets/caml2.png" with
+    | Error (`Msg e) ->
+        Sdl.log "Load error: %s" e;
+        None
+    | Ok surface -> (
+        let tex = Sdl.create_texture_from_surface r surface in
+        Sdl.free_surface surface;
+        match tex with
+        | Ok t -> Some t
+        | _ -> None)
+  in
   let rec loop () =
     let event = Sdl.Event.create () in
 
@@ -378,6 +391,23 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
         Sdl.render_copy r score_tex
           ~dst:(Sdl.Rect.create ~x:20 ~y:20 ~w:120 ~h:40)
         |> ignore;
+
+        (match texture with
+    | Some tex ->
+        begin match Sdl.query_texture tex with
+        | Ok (_, _, (w_img, h_img)) ->
+            let screen_w, screen_h = (800, 600) in
+            let dst =
+              Sdl.Rect.create
+                ~x:((screen_w - (w_img * 1 / 4)) / 2)
+                ~y:((screen_h - (h_img * 1 / 3)) / 2)
+                ~w:(w_img * 1 / 4)
+                ~h:(h_img * 1 / 4)
+            in
+            Sdl.render_copy r tex ~dst |> ignore
+        | Error _ -> ()
+        end
+    | None -> ());
 
         let input_str = "> " ^ !user_input in
         let input_tex = render_text r font input_str in
@@ -463,7 +493,6 @@ let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
  with the given window [w], renderer [r], and [font] *)
 let draw_choose_game_mode_scene w r font =
   let title_tex = render_text r font "Select the gamemode you want to play" in
-
   let rec loop () =
     let event = Sdl.Event.create () in
 
