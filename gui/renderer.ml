@@ -229,13 +229,21 @@ let enter = make_button "enter" 530 400 158 69 (fun () -> score_event ())
 
 let six_letter_button =
   make_button "6 Letters" 168 481 158 69 (fun () ->
-      current_state := GAMEPLAY;
-      word_length := 6)
+    word_length := 6;
+    (match !global_backend with
+      | Some be_ref -> be_ref := Game_state.initial_state !global_dict !word_length
+      | None -> ());
+      user_input := "";
+      current_state := GAMEPLAY;)
 
 let seven_letter_button =
   make_button "7 Letters" 484 481 158 69 (fun () ->
-      current_state := GAMEPLAY;
-      word_length := 7)
+    word_length := 7;
+    (match !global_backend with
+      | Some be_ref -> be_ref := Game_state.initial_state !global_dict !word_length
+      | None -> ());
+      user_input := "";
+      current_state := GAMEPLAY;)
 
 (* All buttons for out entire game *)
 let start_buttons = [ start ]
@@ -466,7 +474,7 @@ let draw_choose_game_mode_scene w r font =
     Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
     Sdl.render_clear r |> ignore;
 
-    let rect = Sdl.Rect.create ~x:250 ~y:50 ~w:300 ~h:69 in
+    let rect = Sdl.Rect.create ~x:125 ~y:50 ~w:550 ~h:60 in
     Sdl.render_copy r title_tex ~dst:rect |> ignore;
 
     draw_button_with_text r font six_letter_button.position_x
