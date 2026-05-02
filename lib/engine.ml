@@ -63,6 +63,8 @@ let valid_letters (g : guess) (s : secret) : bool =
     List.iter
       (fun c ->
         let i = Char.code c - Char.code 'a' in
+        if i < 0 || i > 25 then raise Exit;
+        
         if counts.(i) = 0 then raise Exit;
         counts.(i) <- counts.(i) - 1)
       (snd g);
