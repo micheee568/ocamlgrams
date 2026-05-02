@@ -11,11 +11,12 @@ type game_state =
   | GAME_MODE
   | GAMEPLAY
   | GAME_END
+  | LEADERBOARD
 
 (* used for scroll in game end screen *)
 let scroll_y = ref 0
 (* used for scroll in game end screen *)
-let max_scroll = ref 500
+let max_scroll = ref 3000
 (* different state of the game. used for switching screens *)
 let current_state = ref START_SCREEN
 (* keeps track of typed user guesses *)
@@ -24,6 +25,14 @@ let user_input = ref ""
 let global_dict = ref []
 (* backend of the game *)
 let global_backend = ref None
+(* Boolean checking if the player wants their score to be submitted to the leaderboard *)
+let score_submitted = ref false
+(* Load scoreboards from the data folder *)
+let six_board = ref (Game_state.load_leaderboard 6)
+let seven_board = ref (Game_state.load_leaderboard 7)
+
+(* display board for leaderboard scene*)
+let display_board = ref !six_board
 
 (* Game_state tile type with a character, x and y position and a size of the tile *)
 type tile = Final_project_git.Game_state.tile
@@ -39,7 +48,6 @@ type button = {
 }
 
 let scroll_y = ref 0
-let max_scroll = ref 500
 let current_state = ref START_SCREEN
 let word_array_to_string (lst : string list) = String.concat "\n" lst
 let user_input = ref ""
@@ -61,14 +69,55 @@ let score_event () =
 
 let start =
   make_button "start" 168 481 158 69 (fun () -> current_state := GAME_MODE)
+(* Leaderboard button for start screen *)
+let leaderboard : button =
+  {
+    text = "leaderboard";
+    position_x = 484;
+    position_y = 481;
+    width = 158;
+    height = 69;
+    on_click = (fun () -> current_state := LEADERBOARD);
+  }
+(* Six button for leaderboard screen to display top scorers on six letter mode *)
+let six : button =
+  {
+    text = "six letters";
+    position_x = 130;
+    position_y = 481;
+    width = 158;
+    height = 69;
+    on_click = (fun () -> display_board := !six_board);
+  }
+(* Seven button for leaderboard screen to display top scorers on six letter mode *)
+let seven : button =
+  {
+    text = "seven letters";
+    position_x = 330;
+    position_y = 481;
+    width = 158;
+    height = 69;
+    on_click = (fun () -> display_board := !seven_board);
+  }
+(* Quit button for leaderboard screen to go back to the home page *)
+let quit : button =
+  {
+    text = "quit";
+    position_x = 530;
+    position_y = 481;
+    width = 158;
+    height = 69;
+    on_click = (fun () -> (current_state := START_SCREEN));
+  }
 
 (* Restart button for game end screen *)
 let restart =
-  make_button "restart" 168 481 158 69 (fun () ->
+  make_button "restart" 168 400 158 69 (fun () ->
       (match !global_backend with
       | Some be_ref -> be_ref := Game_state.initial_state !global_dict !word_length
       | None -> ());
       user_input := "";
+      score_submitted := false;
       scroll_y := 0;
       current_state := GAMEPLAY)
 
@@ -77,10 +126,10 @@ let home : button =
   {
     text = "home";
     position_x = 484;
-    position_y = 481;
+    position_y = 400;
     width = 158;
     height = 69;
-    on_click = (fun () -> current_state := START_SCREEN);
+    on_click = (fun () -> (current_state := START_SCREEN; score_submitted := false;));
   }
 (* Shuffle button for gameplay screen *)
 let shuffle : button =
@@ -113,8 +162,8 @@ let enter : button =
     on_click = (fun () -> ());
   }
 
-let home =
-  make_button "home" 484 481 158 69 (fun () -> current_state := START_SCREEN)
+(* let home =
+  make_button "home" 484 481 158 69 (fun () -> current_state := START_SCREEN) *)
 
 (* The states of all the tiles in gameplay *)
 type tile_state = {
@@ -246,10 +295,12 @@ let seven_letter_button =
       current_state := GAMEPLAY;)
 
 (* All buttons for out entire game *)
-let start_buttons = [ start ]
+let start_buttons = [ start; leaderboard ]
 let game_mode_buttons = [ six_letter_button; seven_letter_button ]
 let gameplay_buttons = [ shuffle; clear; enter ]
 let end_buttons = [ restart; home ]
+
+let leaderboard_buttons = [six; seven; quit]
 
 let draw_board_slots renderer =
   let size = 50 in
@@ -271,6 +322,7 @@ let draw_board_slots renderer =
     | GAME_MODE -> game_mode_buttons
     | GAMEPLAY -> gameplay_buttons
     | GAME_END -> end_buttons
+    | LEADERBOARD -> leaderboard_buttons
   in
   List.iter
     (fun b ->
@@ -323,6 +375,47 @@ let handle_event (event : Sdl.event) =
       | _ -> ())
   | GAME_END -> (
       match Sdl.Event.get event Sdl.Event.typ with
+      | e when e = Sdl.Event.quit -> exit 0
+      | e when e = Sdl.Event.mouse_wheel ->
+          let delta = Sdl.Event.get event Sdl.Event.mouse_wheel_y in
+          scroll_y := !scroll_y - (delta * 20);
+          if !scroll_y < 0 then scroll_y := 0;
+          if !scroll_y > !max_scroll then scroll_y := !max_scroll
+      | e when e = Sdl.Event.mouse_button_down ->
+          let x, y = get_mouse_position event in
+          handle_click x y
+      | e when e = Sdl.Event.key_down -> 
+          if not !score_submitted then (
+            let key = Sdl.Event.get event Sdl.Event.keyboard_keycode in
+            if key = Sdl.K.return then (
+              if !user_input <> "" then (
+                (match !global_backend with
+                | Some be_ref ->
+                    let final_score = !be_ref.score in
+                    let entry = !user_input ^ " : " ^ string_of_int final_score in
+                    if !word_length = 6 then begin
+                      six_board := Game_state.sort_leaderboard (!six_board @ [entry]);
+                      Game_state.save_leaderboard 6 !six_board
+                    end else begin
+                      seven_board := Game_state.sort_leaderboard (!seven_board @ [entry]);
+                      Game_state.save_leaderboard 7 !seven_board
+                    end;
+                    
+                    display_board := if !word_length = 6 then !six_board else !seven_board
+                | None -> ());
+                score_submitted := true
+              )
+            ) else if key = Sdl.K.backspace then (
+              if String.length !user_input > 0 then
+                user_input := String.sub !user_input 0 (String.length !user_input - 1)
+            ) else
+              let name = Sdl.get_key_name key in
+              if String.length name = 1 then
+                user_input := !user_input ^ name
+          )
+      | _ -> ())
+  | LEADERBOARD -> (
+    match Sdl.Event.get event Sdl.Event.typ with
       | e when e = Sdl.Event.quit -> exit 0
       | e when e = Sdl.Event.mouse_wheel ->
           let delta = Sdl.Event.get event Sdl.Event.mouse_wheel_y in
@@ -416,7 +509,7 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
           ~dst:(Sdl.Rect.create ~x:250 ~y:480 ~w:input_w ~h:40)
         |> ignore;
 
-        if Game_state.get_time_left be <= 0 then current_state := GAME_END;
+        if Game_state.get_time_left be <= 0 then (current_state := GAME_END; user_input := "");
 
         [ shuffle; clear; enter ]
         |> List.iter (fun b ->
@@ -479,6 +572,8 @@ let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
     | None -> ());
     draw_button_with_text r font start.position_x start.position_y start.width
       start.height start.text;
+      draw_button_with_text r font leaderboard.position_x leaderboard.position_y leaderboard.width
+      leaderboard.height leaderboard.text;
     Sdl.render_present r;
     Sdl.delay 16l;
     if !current_state = START_SCREEN then loop () else ()
@@ -533,7 +628,7 @@ let draw_choose_game_mode_scene w r font =
     done;
 
     Sdl.render_clear r |> ignore;
-    let clip_area = Sdl.Rect.create ~x:300 ~y:129 ~w:200 ~h:330 in
+    let clip_area = Sdl.Rect.create ~x:300 ~y:129 ~w:200 ~h:249 in
     Sdl.render_set_clip_rect r (Some clip_area) |> ignore;
 
     match !global_backend with
@@ -578,9 +673,86 @@ let draw_choose_game_mode_scene w r font =
           restart.width restart.height restart.text;
         draw_button_with_text r font home.position_x home.position_y home.width
           home.height home.text;
+        if not !score_submitted then (
+          let input_str = "> " ^ !user_input in
+          let input_tex = render_text r font input_str in
+          let input_w = String.length input_str * 15 in
+          let text = render_text r font "Enter name for leaderboard:" in
+          let text_w = 350 in
+          let text_h = 30 in
+          let rect =
+            Sdl.Rect.create
+              ~x:(250 + ((300 - text_w) / 2))
+              ~y:(480)
+              ~w:text_w ~h:text_h
+          in
+          Sdl.render_copy r text ~dst:rect |> ignore;
+          Sdl.destroy_texture text;
+          Sdl.render_copy r input_tex
+            ~dst:(Sdl.Rect.create ~x:250 ~y:530 ~w:input_w ~h:40)
+          |> ignore;
+        );
         Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
         Sdl.render_present r;
         Sdl.delay 16l;
         if !current_state = GAME_END then loop () else ()
+  in
+  loop ()
+
+   (** [draw_leaderboard_scene] draws the leaderboard with the given window [w], renderer [r], and [font] *)
+  let draw_leaderboard_scene (w : Sdl.window) (r : Sdl.renderer)
+    (font : Tsdl_ttf.Ttf.font) =
+  let rec loop () =
+    let event = Sdl.Event.create () in
+
+    while Sdl.poll_event (Some event) do
+      handle_event event
+    done;
+
+    Sdl.render_clear r |> ignore;
+    let clip_area = Sdl.Rect.create ~x:0 ~y:129 ~w:800 ~h:330 in
+    Sdl.render_set_clip_rect r (Some clip_area) |> ignore;
+        let output =
+          !display_board
+        in
+        max_scroll := (List.length output + 3) * 20;
+        List.iteri
+          (fun i word ->
+            let text_tex = render_text r font word in
+            match Sdl.query_texture text_tex with
+            | Ok (_, _, (real_w, real_h)) ->
+                let line_y = 150 + (i * 40) - !scroll_y in
+                let text_rect =
+                  Sdl.Rect.create
+                    ~x:(400 - (real_w / 2))
+                    ~y:line_y ~w:real_w ~h:real_h
+                in
+                Sdl.render_copy r text_tex ~dst:text_rect |> ignore;
+                Sdl.destroy_texture text_tex
+            | _ -> Sdl.destroy_texture text_tex)
+          output;
+        Sdl.render_set_clip_rect r None |> ignore;
+
+        let text = render_text r font "Leaderboard" in
+        let text_w = 300 in
+        let text_h = 69 in
+        let rect =
+          Sdl.Rect.create
+            ~x:(250 + ((300 - text_w) / 2))
+            ~y:(50 + ((69 - text_h) / 2))
+            ~w:text_w ~h:text_h
+        in
+        Sdl.render_copy r text ~dst:rect |> ignore;
+        Sdl.destroy_texture text;
+        draw_button_with_text r font six.position_x six.position_y
+          six.width six.height six.text;
+        draw_button_with_text r font seven.position_x seven.position_y seven.width
+          seven.height seven.text;
+        draw_button_with_text r font quit.position_x quit.position_y quit.width
+          quit.height quit.text;
+        Sdl.set_render_draw_color r 236 106 13 255 |> ignore;
+        Sdl.render_present r;
+        Sdl.delay 16l;
+        if !current_state = LEADERBOARD then loop () else ()
   in
   loop ()

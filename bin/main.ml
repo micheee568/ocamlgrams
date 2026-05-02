@@ -54,6 +54,9 @@ let () =
                 | GAME_END ->
                     Gui.Renderer.draw_end_game_scene w r font;
                     engine_loop ()
+                | LEADERBOARD ->
+                  Gui.Renderer.draw_leaderboard_scene w r font;
+                    engine_loop ()
               in
               engine_loop () |> ignore;
               Tsdl_ttf.Ttf.quit ();

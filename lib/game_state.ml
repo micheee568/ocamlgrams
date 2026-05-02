@@ -117,3 +117,62 @@ let shuffle_tiles (tiles : tile list) : tile list =
   done;
   let shuffled = Array.to_list arr in
   List.map2 (fun t l -> { t with letter = l }) tiles shuffled
+
+
+(** [get_leaderboard_filename] returns the file path based on word length *)
+let get_leaderboard_filename len =
+  if len = 6 then "data/leaderboard6.txt"
+  else "data/leaderboard7.txt"
+
+(** [default_leaderboard] provides a base list if no save file exists yet *)
+let default_leaderboard len =
+  if len = 6 then ["Top scorers for 6 letter mode"; "  "]
+  else ["Top scorers for 7 letter mode"; "  "]
+
+(** [load_leaderboard] reads the leaderboard from the data folder. 
+    If the file doesn't exist, it returns the default leaderboard. *)
+let load_leaderboard len =
+  let filename = get_leaderboard_filename len in
+  try
+    let ic = open_in filename in
+    let rec read_lines acc =
+      try
+        let line = input_line ic in
+        read_lines (line :: acc)
+      with End_of_file ->
+        close_in ic;
+        List.rev acc
+    in
+    let lines = read_lines [] in
+    if lines = [] then default_leaderboard len else lines
+  with Sys_error _ ->
+    default_leaderboard len
+
+(** [save_leaderboard] writes the current leaderboard list to the data folder. *)
+let save_leaderboard len board =
+  let filename = get_leaderboard_filename len in
+  try
+    let oc = open_out filename in
+    List.iter (fun line -> output_string oc (line ^ "\n")) board;
+    close_out oc
+  with Sys_error e ->
+    print_endline ("Failed to save leaderboard: " ^ e)
+
+(** [extract_score] gets the integer score from a string like "Name : 100" *)
+let extract_score entry =
+  match List.rev (String.split_on_char ':' entry) with
+  | score_str :: _ -> (
+      try int_of_string (String.trim score_str)
+      with Failure _ -> -1 
+    )
+  | [] -> -1
+
+(** [sort_leaderboard] ignores the first two header lines, sorts the rest descending, and recombines them *)
+let sort_leaderboard board =
+  match board with
+  | header1 :: header2 :: entries ->
+      let sorted_entries = 
+        List.sort (fun a b -> compare (extract_score b) (extract_score a)) entries
+      in
+      header1 :: header2 :: sorted_entries
+  | _ -> board
