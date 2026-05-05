@@ -1,4 +1,4 @@
 (library
  (name gui)
- (libraries tsdl tsdl-image final_project_git)
+ (libraries tsdl tsdl-image tsdl-ttf final_project_git)
  (modules Renderer Input))

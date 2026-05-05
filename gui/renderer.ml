@@ -65,8 +65,7 @@ let word_length = ref 7
 let global_dict = ref []
 let global_backend = ref None
 
-(** [make_button] makes a button with a given [text], [x], [y] coordinate,
-    [width], and [height] *)
+(* Makes a button with a given information *)
 let make_button t x y width height on_click =
   { text = t; position_x = x; position_y = y; width; height; on_click }
 
@@ -78,8 +77,8 @@ let score_event () =
       user_input := ""
   | None -> ()
 
+(* Start button for start screen *)
 let start =
-  (*make_button "start" 168 481 158 69 (fun () -> current_state := GAME_MODE)*)
   make_button "start" 60 481 158 69 (fun () -> current_state := GAME_MODE)
 
 (* Leaderboard button for start screen *)
@@ -198,32 +197,27 @@ let enter : button =
     on_click = (fun () -> ());
   }
 
-(* let home = make_button "home" 484 481 158 69 (fun () -> current_state :=
-   START_SCREEN) *)
-
 (* The states of all the tiles in gameplay *)
 type tile_state = {
   tiles : tile list;
   selected : tile option;
 }
 
-(* [setup_engine] sets up the engine with a given [dict] and [backend_ref] *)
+(* Sets up the engine with a given dictionary and backend ref *)
 let setup_engine dict backend_ref =
   global_dict := dict;
   global_backend := Some backend_ref
 
-(** [make_tile] makes a tile with a given [letter], [x], [y] coordinate and
-    [size] *)
+(* Makes a tile with a given information*)
 let make_tile letter x y size = { letter; position_x = x; position_y = y; size }
 
-(** [draw_button] makes a button with a given [renderer], [x], [y] coordinate,
-    [width], and [height] *)
+(* Makes a button with a given information. *)
 let draw_button renderer x y width height =
   let rect = Sdl.Rect.create ~x ~y ~w:width ~h:height in
   Sdl.set_render_draw_color renderer 255 255 255 255 |> ignore;
   Sdl.render_fill_rect renderer (Some rect) |> ignore
 
-(** [word_to_tiles] makes a tile list with a given character list [chars] *)
+(** Makes a tile list with a given character list *)
 let word_to_tiles (chars : char list) : tile list =
   let spacing = 60 in
   let start_x = 220 in
@@ -233,15 +227,13 @@ let word_to_tiles (chars : char list) : tile list =
 
   List.mapi (fun i c -> make_tile c (start_x + (i * spacing)) y size) chars
 
-(** [draw_tile] draws a tile with a given [renderer], [x], [y] coordinate, and
-    [size] *)
+(* Draws a tile with a given [renderer], [x], [y] coordinate, and [size] *)
 let draw_tile renderer x y size =
   let rect = Sdl.Rect.create ~x ~y ~w:size ~h:size in
   Sdl.set_render_draw_color renderer 211 211 211 255 |> ignore;
   Sdl.render_fill_rect renderer (Some rect) |> ignore
 
-(** [render_text] renders text on screen with a given [renderer], [font], and
-    [text] *)
+(* Renders text on screen with a given [renderer], [font], and [text] *)
 let render_text renderer font text =
   let color = Sdl.Color.create ~r:0 ~g:0 ~b:0 ~a:255 in
   match Tsdl_ttf.Ttf.render_text_solid font text color with
@@ -253,8 +245,7 @@ let render_text renderer font text =
           Sdl.free_surface surface;
           texture)
 
-(** [draw_button_with_text] draws a button with text using [draw_button] and
-    [render_text] *)
+(* Draws a button with text using [draw_button] and [render_text] *)
 let draw_button_with_text renderer font x y width height t =
   (* first add the tile in place *)
   draw_button renderer x y width height;
@@ -271,8 +262,7 @@ let draw_button_with_text renderer font x y width height t =
   Sdl.render_copy renderer text ~dst:rect |> ignore;
   Sdl.destroy_texture text
 
-(** [draw_tile_with_text] draws a tile with text using [draw_tile] and
-    [render_text] *)
+(* Draws a tile with text using [draw_tile] and [render_text] *)
 let draw_tile_with_letter renderer font x y size letter =
   (* first add the tile in place *)
   draw_tile renderer x y size;
@@ -287,9 +277,9 @@ let draw_tile_with_letter renderer font x y size letter =
   Sdl.render_copy renderer text ~dst:rect |> ignore;
   Sdl.destroy_texture text
 
-(** [is_inside] checks if a click located at [click_x], [click_y] is inside a
-    specified bound that is specified by a starting [x], [y] coordinate, a width
-    [w] and a height [h]*)
+(* Checks if a click located at [click_x], [click_y] is inside a specified bound
+   that is specified by a starting [x], [y] coordinate, a width [w] and a height
+   [h]*)
 let is_inside (click_x : int) (click_y : int) (x : int) (y : int) (w : int)
     (h : int) : bool =
   click_x >= x && click_x <= x + w && click_y >= y && click_y <= y + h
@@ -297,7 +287,7 @@ let is_inside (click_x : int) (click_y : int) (x : int) (y : int) (w : int)
 (* [check_tile] checks to see if an [x], [y] coordinate is inside a tile in
    [tiles] *)
 
-(** [on_screen] checks to see if an [x], [y] coordinate is inside the screen *)
+(* Checks to see if an [x], [y] coordinate is inside the screen *)
 let check_tile (tiles : tile list) (x : int) (y : int) : tile option =
   List.find_opt
     (fun (t : tile) -> is_inside x y t.position_x t.position_y t.size t.size)
@@ -378,12 +368,12 @@ let handle_click x y =
         b.on_click ())
     active_buttons
 
-(** [get_mouse_position] gets the position of a mouse click [event] *)
+(* Gets the position of a mouse click [event] *)
 let get_mouse_position event =
   ( Sdl.Event.get event Sdl.Event.mouse_button_x,
     Sdl.Event.get event Sdl.Event.mouse_button_y )
 
-(** [handle_event] handles an [event] that occurs in the game *)
+(* Handles an [event] that occurs in the game *)
 let handle_event (event : Sdl.event) =
   match !current_state with
   | GAMEPLAY -> (
@@ -486,8 +476,8 @@ let handle_event (event : Sdl.event) =
           handle_click x y
       | _ -> ())
 
-(* [draw_game_scene] draws the gameplay scene with the given window [w],
-   renderer [r], and [font] *)
+(* Draws the gameplay scene with the given window [w], renderer [r], and
+   [font] *)
 let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
   let texture =
@@ -583,8 +573,7 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
   in
   loop ()
 
-(** [draw_start_scene] draws the start scene with the given window [w], renderer
-    [r], and [font] *)
+(* Draws the start scene with the given window [w], renderer [r], and [font] *)
 let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
   let texture =
@@ -648,9 +637,8 @@ let draw_start_scene (w : Sdl.window) (r : Sdl.renderer)
   | Some t -> Sdl.destroy_texture t
   | None -> ()
 
-(** [draw_choose_game_mode_scene] draws the scene that allows the user to select
-    which gamemode they want to play with the given window [w], renderer [r],
-    and [font] *)
+(* Draws the scene that allows the user to select which gamemode they want to
+   play with the given window [w], renderer [r], and [font] *)
 let draw_choose_game_mode_scene w r font =
   let title_tex = render_text r font "Select the gamemode you want to play" in
   let rec loop () =
@@ -682,8 +670,8 @@ let draw_choose_game_mode_scene w r font =
 
   loop ()
 
-(** [draw_end_game_scene] draws the game end scene with the given window [w],
-    renderer [r], and [font] *)
+(* Draws the game end scene with the given window [w], renderer [r], and
+   [font] *)
 let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
   let rec loop () =
@@ -763,8 +751,8 @@ let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
   in
   loop ()
 
-(** [draw_instructions_scene] draws the instructions manual with the given
-    window [w], renderer [r], and [font]*)
+(* Draws the instructions manual with the given window [w], renderer [r], and
+   [font]*)
 
 let draw_instructions_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
@@ -819,8 +807,7 @@ let draw_instructions_scene (w : Sdl.window) (r : Sdl.renderer)
   in
   loop ()
 
-(** [draw_leaderboard_scene] draws the leaderboard with the given window [w],
-    renderer [r], and [font] *)
+(* Draws the leaderboard with the given window [w], renderer [r], and [font] *)
 let draw_leaderboard_scene (w : Sdl.window) (r : Sdl.renderer)
     (font : Tsdl_ttf.Ttf.font) =
   let rec loop () =
