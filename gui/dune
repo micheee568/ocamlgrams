@@ -1,4 +1,5 @@
 (library
  (name gui)
  (libraries tsdl tsdl-image tsdl-ttf final_project_git)
+ (preprocess (pps bisect_ppx))
  (modules Renderer Input))

@@ -1,4 +1,4 @@
-(test
- (name test_final_project_git)
- (libraries final_project_git ounit2)
+(tests
+ (names test_final_project_git test_engine test_game_state)
+ (libraries final_project_git ounit2 bisect_ppx)
  (deps (glob_files_rec ../data/*)))

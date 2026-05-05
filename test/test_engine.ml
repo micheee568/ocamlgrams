@@ -23,27 +23,49 @@ let test_dict () : dictionary =
     (6, read_dict test_data_path);
   ]
 
-(* ---------- valid_length ---------- *)
+(* ---------- valid_length with secret word being length 6---------- *)
 
-let valid_length_tests =
+let valid_length_6_tests =
   "valid_length"
   >::: [
          ( "len 2 is invalid" >:: fun _ ->
-           assert_equal false (valid_length 2) ~printer:string_of_bool );
+           assert_equal false (valid_length 2 6) ~printer:string_of_bool );
          ( "len 3 is valid" >:: fun _ ->
-           assert_equal true (valid_length 3) ~printer:string_of_bool );
+           assert_equal true (valid_length 3 6) ~printer:string_of_bool );
          ( "len 4 is valid" >:: fun _ ->
-           assert_equal true (valid_length 4) ~printer:string_of_bool );
+           assert_equal true (valid_length 4 6) ~printer:string_of_bool );
          ( "len 5 is valid" >:: fun _ ->
-           assert_equal true (valid_length 5) ~printer:string_of_bool );
+           assert_equal true (valid_length 5 6) ~printer:string_of_bool );
          ( "len 6 is valid" >:: fun _ ->
-           assert_equal true (valid_length 6) ~printer:string_of_bool );
+           assert_equal true (valid_length 6 6) ~printer:string_of_bool );
          ( "len 7 is invalid" >:: fun _ ->
-           assert_equal false (valid_length 7) ~printer:string_of_bool );
+           assert_equal false (valid_length 7 6) ~printer:string_of_bool );
          ( "len 0 is invalid" >:: fun _ ->
-           assert_equal false (valid_length 0) ~printer:string_of_bool );
+           assert_equal false (valid_length 0 6) ~printer:string_of_bool );
          ( "negative len is invalid" >:: fun _ ->
-           assert_equal false (valid_length (-1)) ~printer:string_of_bool );
+           assert_equal false (valid_length (-1) 6) ~printer:string_of_bool );
+       ]
+
+(* ---------- valid_length with secret word being length 7---------- *)
+let valid_length_7_tests =
+  "valid_length"
+  >::: [
+         ( "len 2 is invalid" >:: fun _ ->
+           assert_equal false (valid_length 2 7) ~printer:string_of_bool );
+         ( "len 3 is valid" >:: fun _ ->
+           assert_equal true (valid_length 3 7) ~printer:string_of_bool );
+         ( "len 4 is valid" >:: fun _ ->
+           assert_equal true (valid_length 4 7) ~printer:string_of_bool );
+         ( "len 5 is valid" >:: fun _ ->
+           assert_equal true (valid_length 5 7) ~printer:string_of_bool );
+         ( "len 6 is valid" >:: fun _ ->
+           assert_equal true (valid_length 6 7) ~printer:string_of_bool );
+         ( "len 7 is valid" >:: fun _ ->
+           assert_equal true (valid_length 7 7) ~printer:string_of_bool );
+         ( "len 0 is invalid" >:: fun _ ->
+           assert_equal false (valid_length 0 7) ~printer:string_of_bool );
+         ( "negative len is invalid" >:: fun _ ->
+           assert_equal false (valid_length (-1) 7) ~printer:string_of_bool );
        ]
 
 (* ---------- valid_letters ---------- *)
@@ -130,19 +152,19 @@ let read_dict_tests =
            assert_equal 10 (Hashtbl.length tbl) ~printer:string_of_int );
          ( "AAHING is present" >:: fun _ ->
            let tbl = read_dict test_data_path in
-           assert_equal true (Hashtbl.mem tbl "AAHING") ~printer:string_of_bool
+           assert_equal true (Hashtbl.mem tbl "aahing") ~printer:string_of_bool
          );
          ( "ABASED is present" >:: fun _ ->
            let tbl = read_dict test_data_path in
-           assert_equal true (Hashtbl.mem tbl "ABASED") ~printer:string_of_bool
+           assert_equal true (Hashtbl.mem tbl "abased") ~printer:string_of_bool
          );
          ( "ABACUS is present" >:: fun _ ->
            let tbl = read_dict test_data_path in
-           assert_equal true (Hashtbl.mem tbl "ABACUS") ~printer:string_of_bool
+           assert_equal true (Hashtbl.mem tbl "abacus") ~printer:string_of_bool
          );
-         ( "lowercase abased is NOT present (file is uppercase)" >:: fun _ ->
+         ( "uppercase abased is NOT present (file is lowercase)" >:: fun _ ->
            let tbl = read_dict test_data_path in
-           assert_equal false (Hashtbl.mem tbl "abased") ~printer:string_of_bool
+           assert_equal false (Hashtbl.mem tbl "ABASED") ~printer:string_of_bool
          );
          ( "made-up word is not present" >:: fun _ ->
            let tbl = read_dict test_data_path in
@@ -153,7 +175,8 @@ let read_dict_tests =
 (* ---------- is_valid_guess ---------- *)
 
 let mk_mixed (word : string) : guess =
-  (word, BatString.to_list (String.lowercase_ascii word))
+  let lower = String.lowercase_ascii word in
+  (lower, BatString.to_list lower)
 
 let is_valid_guess_tests =
   "is_valid_guess"
@@ -206,15 +229,96 @@ let is_valid_guess_tests =
            assert_equal "valid guess" msg ~printer:(fun s -> s) );
        ]
 
+(* ---------- is_secret ---------- *)
+
+let is_secret_tests =
+  "is_secret"
+  >::: [
+         ( "guess matches secret -> true" >:: fun _ ->
+           let s = mk_secret "abased" in
+           let g = mk_guess "abased" in
+           assert_equal true (is_secret g s) ~printer:string_of_bool );
+         ( "guess does not match secret -> false" >:: fun _ ->
+           let s = mk_secret "abased" in
+           let g = mk_guess "abacus" in
+           assert_equal false (is_secret g s) ~printer:string_of_bool );
+         ( "shorter word is not secret -> false" >:: fun _ ->
+           let s = mk_secret "abased" in
+           let g = mk_guess "aba" in
+           assert_equal false (is_secret g s) ~printer:string_of_bool );
+         ( "empty string is not secret -> false" >:: fun _ ->
+           let s = mk_secret "abased" in
+           let g = mk_guess "" in
+           assert_equal false (is_secret g s) ~printer:string_of_bool );
+       ]
+
+(* ---------- score ---------- *)
+
+let score_tests =
+  "score"
+  >::: [
+         ( "3 letter word scores 100" >:: fun _ ->
+           let s = mk_secret "abased" in
+           let g = mk_guess "aba" in
+           assert_equal 100 (score g s) ~printer:string_of_int );
+         ( "4 letter word scores 400" >:: fun _ ->
+           let s = mk_secret "abased" in
+           let g = mk_guess "bead" in
+           assert_equal 400 (score g s) ~printer:string_of_int );
+         ( "5 letter word scores 1200" >:: fun _ ->
+           let s = mk_secret "abased" in
+           let g = mk_guess "based" in
+           assert_equal 1200 (score g s) ~printer:string_of_int );
+         ( "6 letter non-secret scores 2000" >:: fun _ ->
+           let s = mk_secret "aarrgh" in
+           let g = mk_guess "abacus" in
+           assert_equal 2000 (score g s) ~printer:string_of_int );
+         ( "6 letter secret scores 2100" >:: fun _ ->
+           let s = mk_secret "abased" in
+           let g = mk_guess "abased" in
+           assert_equal 2100 (score g s) ~printer:string_of_int );
+         ( "7 letter non-secret scores 3000" >:: fun _ ->
+           let s = mk_secret "aarrghh" in
+           let g = mk_guess "abacuss" in
+           assert_equal 3000 (score g s) ~printer:string_of_int );
+         ( "7 letter secret scores 3300" >:: fun _ ->
+           let s = mk_secret "abasing" in
+           let g = mk_guess "abasing" in
+           assert_equal 3300 (score g s) ~printer:string_of_int );
+       ]
+
+(* ---------- random_word ---------- *)
+
+let random_word_tests =
+  "random_word"
+  >::: [
+         ( "returns a string from the table" >:: fun _ ->
+           let tbl = read_dict test_data_path in
+           let word = random_word tbl in
+           assert_equal true (Hashtbl.mem tbl word) ~printer:string_of_bool );
+         ( "returns a non-empty string" >:: fun _ ->
+           let tbl = read_dict test_data_path in
+           let word = random_word tbl in
+           assert_equal true (String.length word > 0) ~printer:string_of_bool );
+         ( "random_word on empty table raises Failure" >:: fun _ ->
+           let tbl = Hashtbl.create 0 in
+           assert_raises (Failure "random_word: empty table") (fun () ->
+               random_word tbl) );
+       ]
+
 (* ---------- suite ---------- *)
 
 let suite =
   "word_game_tests"
   >::: [
-         valid_length_tests;
+         valid_length_6_tests;
+         valid_length_7_tests;
          valid_letters_tests;
          read_dict_tests;
          is_valid_guess_tests;
+         is_secret_tests;
+         score_tests;
+         random_word_tests;
        ]
 
 let () = run_test_tt_main suite
