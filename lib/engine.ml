@@ -3,7 +3,7 @@ type dictionary = (int * table) list
 type secret = string * char list
 type guess = secret
 
-(** [read_dict] is a table contained in the file with path [filename].*)
+(* Returns a table contained in the file with path [filename].*)
 let read_dict (filename : string) : table =
   let tbl = Hashtbl.create 500 in
   BatFile.lines_of filename
@@ -12,7 +12,7 @@ let read_dict (filename : string) : table =
       Hashtbl.replace tbl w w);
   tbl
 
-(** [to_dictionary] is a dictionary of the four data files *)
+(* Returns a dictionary of the five data files *)
 let to_dictionary () : dictionary =
   [
     (3, "data/len3.txt");
@@ -23,16 +23,12 @@ let to_dictionary () : dictionary =
   ]
   |> List.map (fun (len, path) -> (len, read_dict path))
 
-(*[ "data/len3.txt"; "data/len4.txt"; "data/len5.txt"; "data/len6.txt" ]*)
-(*List.map (fun str -> (Char.code str.[11] - Char.code '0', read_dict str))*)
-
-(** [random_word] is a random string from [tbl]. *)
+(* Returns a random string from the table. *)
 let random_word (tbl : table) : string =
   if Hashtbl.length tbl = 0 then failwith "random_word: empty table"
   else BatRandom.choice (BatHashtbl.keys tbl)
 
-(** [get_word] is a random six letter word and a list of its letters NOTE: Need
-    to get the game state in this, with word length*)
+(* Returns a random six letter word and a list of its letters*)
 let get_word (dict : dictionary) (len : int) : secret =
   let fn =
     match len with
@@ -45,13 +41,11 @@ let get_word (dict : dictionary) (len : int) : secret =
   let chars = BatString.to_list word in
   (word, chars)
 
-(** [valid_length] is if n is between 3 and the game mode length. *)
+(* Checks if length is between 3 and the game mode length. *)
 let valid_length (len : int) (secret_len : int) : bool =
   len > 2 && len <= secret_len
 
-(** [valid_letters] is whether the [g] is a valid configuration of [s]. NOTE:
-    Totally could have array be a part of game state so we don't have to remake
-    it. *)
+(** Checks whether the the guess is a valid configuration of secret word.*)
 let valid_letters (g : guess) (s : secret) : bool =
   let counts = Array.make 26 0 in
   List.iter
@@ -64,17 +58,15 @@ let valid_letters (g : guess) (s : secret) : bool =
       (fun c ->
         let i = Char.code c - Char.code 'a' in
         if i < 0 || i > 25 then raise Exit;
-        
+
         if counts.(i) = 0 then raise Exit;
         counts.(i) <- counts.(i) - 1)
       (snd g);
     true
   with Exit -> false
 
-(** [is_valid_guess] is a boolean and string explanation pair corresponding to
-    whether [s] is valid. Validity is based on whether the word is in the
-    dictionaries, and whether [s] is in [dict] and whether [s] uses only letters
-    in [secret]. *)
+(** Returns a pair of a boolean and a message indicating whether the guess is a
+    valid guess against the secret using the dictionary. *)
 let is_valid_guess (g : guess) (s : secret) (dict : dictionary) : bool * string
     =
   let len = List.length (snd g) in
@@ -89,10 +81,10 @@ let is_valid_guess (g : guess) (s : secret) (dict : dictionary) : bool * string
     | Some _ -> (true, "valid guess")
     | None -> (false, "word is not in our dictionaries")
 
-(** [is_secret] is whether a guess [g] is the same word as the secret [s]. *)
+(* Checks whether a guess is the same word as the secret. *)
 let is_secret (g : guess) (s : secret) : bool = String.equal (fst g) (fst s)
 
-(** [score] is the score associated with guess [g]. *)
+(* Returns the score associated with guess. *)
 let score (g : guess) (s : secret) : int =
   match String.length (fst g) with
   | 3 -> 100
