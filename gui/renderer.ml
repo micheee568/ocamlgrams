@@ -65,15 +65,28 @@ let word_length = ref 7
 let global_dict = ref []
 let global_backend = ref None
 
+(* Refs for message after each guess. *)
+let flash_message = ref ""
+let flash_expiry = ref 0l
+let flash_duration_ms = 1000l
+
 (* Makes a button with a given information *)
 let make_button t x y width height on_click =
   { text = t; position_x = x; position_y = y; width; height; on_click }
 
-(* Start button for home screen *)
+(* Handle an update to score. Also update message if guess invalid. *)
 let score_event () =
   match !global_backend with
   | Some be_ref ->
-      let _ = Game_state.process_guess !user_input !global_dict !be_ref in
+      let result = Game_state.process_guess !user_input !global_dict !be_ref in
+      (match result with
+      | Game_state.Invalid msg ->
+          flash_message := msg;
+          flash_expiry := Int32.add (Sdl.get_ticks ()) flash_duration_ms
+      | Game_state.Duplicate ->
+          flash_message := "Already found that word!";
+          flash_expiry := Int32.add (Sdl.get_ticks ()) flash_duration_ms
+      | Game_state.Valid _ -> flash_message := "");
       user_input := ""
   | None -> ()
 
@@ -567,6 +580,34 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
         |> List.iter (fun b ->
             draw_button_with_text r font b.position_x b.position_y b.width
               b.height b.text);
+        if !flash_message <> "" && Sdl.get_ticks () < !flash_expiry then begin
+          let msg_tex = render_text r font !flash_message in
+          match Sdl.query_texture msg_tex with
+          | Ok (_, _, (real_w, real_h)) ->
+              let x = (800 - real_w) / 2 in
+              let y = 365 in
+              let color_tex =
+                let color = Sdl.Color.create ~r:255 ~g:255 ~b:255 ~a:255 in
+                match
+                  Tsdl_ttf.Ttf.render_text_solid font !flash_message color
+                with
+                | Error _ -> msg_tex
+                | Ok surf -> (
+                    Sdl.destroy_texture msg_tex;
+                    match Sdl.create_texture_from_surface r surf with
+                    | Ok t ->
+                        Sdl.free_surface surf;
+                        t
+                    | Error _ ->
+                        Sdl.free_surface surf;
+                        msg_tex)
+              in
+              Sdl.render_copy r color_tex
+                ~dst:(Sdl.Rect.create ~x ~y ~w:real_w ~h:real_h)
+              |> ignore;
+              Sdl.destroy_texture color_tex
+          | Error _ -> Sdl.destroy_texture msg_tex
+        end;
         Sdl.render_present r;
         Sdl.delay 16l;
         if !current_state = GAMEPLAY then loop () else ()

@@ -72,14 +72,14 @@ let is_valid_guess (g : guess) (s : secret) (dict : dictionary) : bool * string
   let len = List.length (snd g) in
   let secret_len = String.length (fst s) in
   if not (valid_length len secret_len) then
-    (false, Printf.sprintf "words must be between 3 and %d letters" secret_len)
+    (false, Printf.sprintf "Words must be between 3 and %d letters." secret_len)
   else if not (valid_letters g s) then
-    (false, "not a proper orientation of the given letters")
+    (false, "Not a proper orientation of the given letters.")
   else
     let tbl = List.assoc len dict in
     match Hashtbl.find_opt tbl (fst g) with
     | Some _ -> (true, "valid guess")
-    | None -> (false, "word is not in our dictionaries")
+    | None -> (false, "Word is not in our dictionaries.")
 
 (* Checks whether a guess is the same word as the secret. *)
 let is_secret (g : guess) (s : secret) : bool = String.equal (fst g) (fst s)
