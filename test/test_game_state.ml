@@ -288,6 +288,58 @@ let leaderboard_tests =
          ( "sort_leaderboard with empty list returns empty" >:: fun _ ->
            let sorted = sort_leaderboard [] in
            assert_equal [] sorted ~printer:(fun _ -> "[]") );
+         ( "load_leaderboard 6 returns a non-empty list" >:: fun _ ->
+           let board = load_leaderboard 6 in
+           assert_equal true (List.length board > 0) ~printer:string_of_bool );
+         ( "load_leaderboard 7 returns a non-empty list" >:: fun _ ->
+           let board = load_leaderboard 7 in
+           assert_equal true (List.length board > 0) ~printer:string_of_bool );
+         ( "save and reload leaderboard 6 round trips" >:: fun _ ->
+           let board = [ "Header 1"; "Header 2"; "alice : 100" ] in
+           save_leaderboard 6 board;
+           let loaded = load_leaderboard 6 in
+           (* Check length first to avoid Failure("nth") *)
+           assert_equal 3 (List.length loaded) ~printer:string_of_int;
+           assert_equal "alice : 100" (List.nth loaded 2) ~printer:(fun s -> s)
+         );
+         ( "save and reload leaderboard 7 round trips" >:: fun _ ->
+           let board = [ "Header 1"; "Header 2"; "bob : 200" ] in
+           save_leaderboard 7 board;
+           let loaded = load_leaderboard 7 in
+           assert_equal 3 (List.length loaded) ~printer:string_of_int;
+           assert_equal "bob : 200" (List.nth loaded 2) ~printer:(fun s -> s) );
+         ( "sort_leaderboard preserves headers" >:: fun _ ->
+           let board =
+             [
+               "Top scorers for 6 letter mode"; "  "; "alice : 100"; "bob : 200";
+             ]
+           in
+           let sorted = sort_leaderboard board in
+           assert_equal "Top scorers for 6 letter mode" (List.nth sorted 0)
+             ~printer:(fun s -> s);
+           assert_equal "  " (List.nth sorted 1) ~printer:(fun s -> s) );
+         ( "sort_leaderboard sorts entries descending" >:: fun _ ->
+           let board =
+             [
+               "Top scorers for 6 letter mode";
+               "  ";
+               "alice : 100";
+               "bob : 500";
+               "carol : 300";
+             ]
+           in
+           let sorted = sort_leaderboard board in
+           assert_equal "bob : 500" (List.nth sorted 2) ~printer:(fun s -> s);
+           assert_equal "carol : 300" (List.nth sorted 3) ~printer:(fun s -> s);
+           assert_equal "alice : 100" (List.nth sorted 4) ~printer:(fun s -> s)
+         );
+         ( "sort_leaderboard with only headers returns unchanged" >:: fun _ ->
+           let board = [ "header1"; "header2" ] in
+           let sorted = sort_leaderboard board in
+           assert_equal board sorted ~printer:(fun _ -> "board") );
+         ( "sort_leaderboard with empty list returns empty" >:: fun _ ->
+           let sorted = sort_leaderboard [] in
+           assert_equal [] sorted ~printer:(fun _ -> "[]") );
        ]
 
 (* ---------- extract_score ---------- *)
@@ -362,51 +414,6 @@ let tile_tests =
          );
        ]
 
-(* ---------- save/load with temp file ---------- *)
-let leaderboard_io_tests =
-  "leaderboard_io"
-  >::: [
-         ( "save then load round trips for 6" >:: fun _ ->
-           let board =
-             [ "Top scorers for 6 letter mode"; "  "; "alice : 100" ]
-           in
-           (* write directly to where game_state saves *)
-           let oc = open_out "data/leaderboard6.txt" in
-           List.iter (fun line -> output_string oc (line ^ "\n")) board;
-           close_out oc;
-           let loaded = load_leaderboard 6 in
-           assert_equal true
-             (List.mem "alice : 100" loaded)
-             ~printer:string_of_bool );
-         ( "save then load round trips for 7" >:: fun _ ->
-           let board = [ "Top scorers for 7 letter mode"; "  "; "bob : 300" ] in
-           let oc = open_out "data/leaderboard7.txt" in
-           List.iter (fun line -> output_string oc (line ^ "\n")) board;
-           close_out oc;
-           let loaded = load_leaderboard 7 in
-           assert_equal true
-             (List.mem "bob : 300" loaded)
-             ~printer:string_of_bool );
-         ( "save_leaderboard writes file for 6" >:: fun _ ->
-           let board =
-             [ "Top scorers for 6 letter mode"; "  "; "carol : 500" ]
-           in
-           save_leaderboard 6 board;
-           let loaded = load_leaderboard 6 in
-           assert_equal true
-             (List.mem "carol : 500" loaded)
-             ~printer:string_of_bool );
-         ( "save_leaderboard writes file for 7" >:: fun _ ->
-           let board =
-             [ "Top scorers for 7 letter mode"; "  "; "dave : 400" ]
-           in
-           save_leaderboard 7 board;
-           let loaded = load_leaderboard 7 in
-           assert_equal true
-             (List.mem "dave : 400" loaded)
-             ~printer:string_of_bool );
-       ]
-
 (* ---------- suite ---------- *)
 
 let suite =
@@ -420,7 +427,6 @@ let suite =
          leaderboard_tests;
          extract_score_tests;
          tile_tests;
-         leaderboard_io_tests;
        ]
 
 let () = run_test_tt_main suite

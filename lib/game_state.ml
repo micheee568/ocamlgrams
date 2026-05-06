@@ -150,6 +150,7 @@ let load_leaderboard len =
 let save_leaderboard len board =
   let filename = get_leaderboard_filename len in
   try
+    if not (Sys.file_exists "data") then Sys.mkdir "data" 0o775;
     let oc = open_out filename in
     List.iter (fun line -> output_string oc (line ^ "\n")) board;
     close_out oc
