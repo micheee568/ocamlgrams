@@ -187,7 +187,7 @@ let is_valid_guess_tests =
            let g = mk_mixed "AB" in
            let ok, msg = is_valid_guess g s dict in
            assert_equal false ok ~printer:string_of_bool;
-           assert_equal "words must be between 3 and 6 letters" msg
+           assert_equal "Words must be between 3 and 6 letters." msg
              ~printer:(fun s -> s) );
          ( "length too long -> rejected with length message" >:: fun _ ->
            let dict = test_dict () in
@@ -195,7 +195,7 @@ let is_valid_guess_tests =
            let g = mk_mixed "ABASEDX" in
            let ok, msg = is_valid_guess g s dict in
            assert_equal false ok ~printer:string_of_bool;
-           assert_equal "words must be between 3 and 6 letters" msg
+           assert_equal "Words must be between 3 and 6 letters." msg
              ~printer:(fun s -> s) );
          ( "uses letter not in secret -> rejected with orientation message"
          >:: fun _ ->
@@ -205,7 +205,7 @@ let is_valid_guess_tests =
            let g = mk_mixed "ZZZ" in
            let ok, msg = is_valid_guess g s dict in
            assert_equal false ok ~printer:string_of_bool;
-           assert_equal "not a proper orientation of the given letters" msg
+           assert_equal "Not a proper orientation of the given letters." msg
              ~printer:(fun s -> s) );
          ( "valid letters but not a real word -> rejected with dict message"
          >:: fun _ ->
@@ -216,8 +216,8 @@ let is_valid_guess_tests =
            let g = mk_mixed "BAD" in
            let ok, msg = is_valid_guess g s dict in
            assert_equal false ok ~printer:string_of_bool;
-           assert_equal "word is not in our dictionaries" msg ~printer:(fun s ->
-               s) );
+           assert_equal "Word is not in our dictionaries." msg
+             ~printer:(fun s -> s) );
          ( "fully valid guess -> accepted" >:: fun _ ->
            let dict = test_dict () in
            (* Secret has to cover every letter in ABACUS for the valid_letters
