@@ -264,15 +264,17 @@ let draw_button_with_text renderer font x y width height t =
   draw_button renderer x y width height;
   (*then put the letter inside the box*)
   let text = render_text renderer font t in
-  let text_w = width * 5 / 10 in
-  let text_h = height * 5 / 10 in
-  let rect =
-    Sdl.Rect.create
-      ~x:(x + ((width - text_w) / 2))
-      ~y:(y + ((height - text_h) / 2))
-      ~w:text_w ~h:text_h
-  in
-  Sdl.render_copy renderer text ~dst:rect |> ignore;
+  (match Sdl.query_texture text with
+  | Ok (_, _, (real_w, real_h)) ->
+      (* Center the real text size inside the button *)
+      let rect =
+        Sdl.Rect.create
+          ~x:(x + ((width - real_w) / 2))
+          ~y:(y + ((height - real_h) / 2))
+          ~w:real_w ~h:real_h
+      in
+      Sdl.render_copy renderer text ~dst:rect |> ignore
+  | Error _ -> ());
   Sdl.destroy_texture text
 
 (* Draws a tile with text using [draw_tile] and [render_text] *)
@@ -534,19 +536,31 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
           be.tiles;
 
         let time_left = Game_state.get_time_left be in
-        let timer_text =
-          render_text r font (Printf.sprintf "Time Left: %d" time_left)
+        
+        (* Helper: draw a white pill behind a text texture *)
+        let draw_label_with_bg r font x y text_str =
+          let tex = render_text r font text_str in
+          match Sdl.query_texture tex with
+          | Ok (_, _, (real_w, real_h)) ->
+              let pad_x = 10 and pad_y = 4 in
+              Sdl.set_render_draw_color r 255 255 255 255 |> ignore;
+              Sdl.render_fill_rect r
+                (Some (Sdl.Rect.create
+                  ~x:(x - pad_x) ~y:(y - pad_y)
+                  ~w:(real_w + (pad_x * 2)) ~h:(real_h + (pad_y * 2))))
+              |> ignore;
+              Sdl.render_copy r tex
+                ~dst:(Sdl.Rect.create ~x ~y ~w:real_w ~h:real_h)
+              |> ignore;
+              Sdl.destroy_texture tex
+          | Error _ -> Sdl.destroy_texture tex
         in
-        Sdl.render_copy r timer_text
-          ~dst:(Sdl.Rect.create ~x:650 ~y:20 ~w:120 ~h:40)
-        |> ignore;
-
-        let score_tex =
-          render_text r font (Printf.sprintf "Current Score: %d" be.score)
-        in
-        Sdl.render_copy r score_tex
-          ~dst:(Sdl.Rect.create ~x:20 ~y:20 ~w:120 ~h:40)
-        |> ignore;
+        (* Score Label*)
+        draw_label_with_bg r font 20 20
+          (Printf.sprintf "Current Score: %d" be.score);
+        (* Timer Label*)
+        draw_label_with_bg r font 620 20
+          (Printf.sprintf "Time Left: %d" time_left);
 
         (match texture with
         | Some tex ->

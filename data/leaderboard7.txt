@@ -1,3 +1,5 @@
 Top scorers for 7 letter mode
   
+BOB : 12800
+TIM : 11200
 T : 5800
