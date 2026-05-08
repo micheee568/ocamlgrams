@@ -32,8 +32,8 @@ let random_word (tbl : table) : string =
 let get_word (dict : dictionary) (len : int) : secret =
   let fn =
     match len with
-    | 6 -> "data/len6_keys.txt"
-    | 7 -> "data/len7_keys.txt"
+    | 6 -> "data/len6_keys_filtered.txt"
+    | 7 -> "data/len7_keys_filtered.txt"
     | _ -> failwith "get_word not valid length"
   in
   let tbl = read_dict fn in
@@ -90,6 +90,6 @@ let score (g : guess) (s : secret) : int =
   | 3 -> 100
   | 4 -> 400
   | 5 -> 1200
-  | 6 -> if is_secret g s then 2100 else 2000
-  | 7 -> if is_secret g s then 3300 else 3000
+  | 6 -> if is_secret g s then 2200 else 2000
+  | 7 -> if is_secret g s then 3500 else 3000
   | _ -> failwith "is_secret invalid guess length"

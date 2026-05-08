@@ -68,7 +68,7 @@ let global_backend = ref None
 (* Refs for message after each guess. *)
 let flash_message = ref ""
 let flash_expiry = ref 0l
-let flash_duration_ms = 1000l
+let flash_duration_ms = 700l
 
 (* Makes a button with a given information *)
 let make_button t x y width height on_click =
@@ -536,7 +536,7 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
           be.tiles;
 
         let time_left = Game_state.get_time_left be in
-        
+
         (* Helper: draw a white pill behind a text texture *)
         let draw_label_with_bg r font x y text_str =
           let tex = render_text r font text_str in
@@ -545,9 +545,10 @@ let draw_game_scene (w : Sdl.window) (r : Sdl.renderer)
               let pad_x = 10 and pad_y = 4 in
               Sdl.set_render_draw_color r 255 255 255 255 |> ignore;
               Sdl.render_fill_rect r
-                (Some (Sdl.Rect.create
-                  ~x:(x - pad_x) ~y:(y - pad_y)
-                  ~w:(real_w + (pad_x * 2)) ~h:(real_h + (pad_y * 2))))
+                (Some
+                   (Sdl.Rect.create ~x:(x - pad_x) ~y:(y - pad_y)
+                      ~w:(real_w + (pad_x * 2))
+                      ~h:(real_h + (pad_y * 2))))
               |> ignore;
               Sdl.render_copy r tex
                 ~dst:(Sdl.Rect.create ~x ~y ~w:real_w ~h:real_h)
@@ -737,7 +738,7 @@ let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
     done;
 
     Sdl.render_clear r |> ignore;
-    let clip_area = Sdl.Rect.create ~x:300 ~y:129 ~w:200 ~h:249 in
+    let clip_area = Sdl.Rect.create ~x:0 ~y:129 ~w:800 ~h:270 in
     Sdl.render_set_clip_rect r (Some clip_area) |> ignore;
 
     match !global_backend with
@@ -745,26 +746,65 @@ let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
     | Some be_ref ->
         let be = !be_ref in
 
-        let output =
-          ("Score: " ^ string_of_int be.score)
-          :: " " :: "Your words" :: be.found_words
+        let word_count = List.length be.found_words in
+        let header_lines =
+          [
+            "Score: " ^ string_of_int be.score;
+            " ";
+            "Your words (" ^ string_of_int word_count ^ ")";
+          ]
         in
-        max_scroll := (List.length output + 3) * 20;
+        let num_headers = List.length header_lines in
+        let word_rows = be.found_words in
+        let total_rows = num_headers + List.length word_rows in
+        let row_height = 40 in
+        let list_top = 150 in
+        let list_bottom = 399 in
+        let visible_height = list_bottom - list_top in
+        let content_height = total_rows * row_height in
+        max_scroll := max 0 (content_height - visible_height);
+
+        List.iteri
+          (fun i line ->
+            if line <> " " then begin
+              let text_tex = render_text r font line in
+              match Sdl.query_texture text_tex with
+              | Ok (_, _, (real_w, real_h)) ->
+                  let line_y = 150 + (i * 40) - !scroll_y in
+                  let text_rect =
+                    Sdl.Rect.create
+                      ~x:(400 - (real_w / 2))
+                      ~y:line_y ~w:real_w ~h:real_h
+                  in
+                  Sdl.render_copy r text_tex ~dst:text_rect |> ignore;
+                  Sdl.destroy_texture text_tex
+              | _ -> Sdl.destroy_texture text_tex
+            end)
+          header_lines;
+
         List.iteri
           (fun i word ->
-            let text_tex = render_text r font word in
-            match Sdl.query_texture text_tex with
+            let row_y = 150 + ((num_headers + i) * 40) - !scroll_y in
+
+            let word_str = String.uppercase_ascii word in
+            let word_score =
+              Engine.score (word, BatString.to_list word) be.secret
+            in
+            let word_tex =
+              render_text r font (word_str ^ "   " ^ string_of_int word_score)
+            in
+
+            match Sdl.query_texture word_tex with
             | Ok (_, _, (real_w, real_h)) ->
-                let line_y = 150 + (i * 40) - !scroll_y in
-                let text_rect =
+                let rect =
                   Sdl.Rect.create
                     ~x:(400 - (real_w / 2))
-                    ~y:line_y ~w:real_w ~h:real_h
+                    ~y:row_y ~w:real_w ~h:real_h
                 in
-                Sdl.render_copy r text_tex ~dst:text_rect |> ignore;
-                Sdl.destroy_texture text_tex
-            | _ -> Sdl.destroy_texture text_tex)
-          output;
+                Sdl.render_copy r word_tex ~dst:rect |> ignore;
+                Sdl.destroy_texture word_tex
+            | _ -> Sdl.destroy_texture word_tex)
+          word_rows;
         Sdl.render_set_clip_rect r None |> ignore;
 
         let text = render_text r font "Time's Up!" in
@@ -786,8 +826,41 @@ let draw_end_game_scene (w : Sdl.window) (r : Sdl.renderer)
           let input_str = "> " ^ !user_input in
           let input_tex = render_text r font input_str in
           let input_w = String.length input_str * 15 in
-          let text = render_text r font "Enter name for leaderboard:" in
-          let text_w = 350 in
+          let current_board =
+            if !word_length = 6 then !six_board else !seven_board
+          in
+          let entries =
+            match current_board with
+            | _ :: _ :: rest -> rest
+            | _ -> []
+          in
+          let final_score = be.score in
+          let rank =
+            1
+            + List.length
+                (List.filter
+                   (fun e ->
+                     let s =
+                       match List.rev (String.split_on_char ':' e) with
+                       | sc :: _ -> (
+                           try int_of_string (String.trim sc) with _ -> -1)
+                       | [] -> -1
+                     in
+                     s > final_score)
+                   entries)
+          in
+          let place_text =
+            match rank with
+            | 1 -> "1st"
+            | 2 -> "2nd"
+            | 3 -> "3rd"
+            | n -> string_of_int n ^ "th"
+          in
+          let text =
+            render_text r font
+              ("Enter name for leaderboard (" ^ place_text ^ "):")
+          in
+          let text_w = 400 in
           let text_h = 30 in
           let rect =
             Sdl.Rect.create
