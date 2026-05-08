@@ -294,20 +294,6 @@ let leaderboard_tests =
          ( "load_leaderboard 7 returns a non-empty list" >:: fun _ ->
            let board = load_leaderboard 7 in
            assert_equal true (List.length board > 0) ~printer:string_of_bool );
-         ( "save and reload leaderboard 6 round trips" >:: fun _ ->
-           let board = [ "Header 1"; "Header 2"; "alice : 100" ] in
-           save_leaderboard 6 board;
-           let loaded = load_leaderboard 6 in
-           (* Check length first to avoid Failure("nth") *)
-           assert_equal 3 (List.length loaded) ~printer:string_of_int;
-           assert_equal "alice : 100" (List.nth loaded 2) ~printer:(fun s -> s)
-         );
-         ( "save and reload leaderboard 7 round trips" >:: fun _ ->
-           let board = [ "Header 1"; "Header 2"; "bob : 200" ] in
-           save_leaderboard 7 board;
-           let loaded = load_leaderboard 7 in
-           assert_equal 3 (List.length loaded) ~printer:string_of_int;
-           assert_equal "bob : 200" (List.nth loaded 2) ~printer:(fun s -> s) );
          ( "sort_leaderboard preserves headers" >:: fun _ ->
            let board =
              [

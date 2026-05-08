@@ -88,18 +88,6 @@ let process_guess (guess_string : string) (dict : Engine.dictionary) (state : t)
     end
     else Invalid msg
 
-(* Starts a new round with a new timer. *)
-let reset_round (dict : Engine.dictionary) (state : t) (word_len : int) : t =
-  {
-    state with
-    phase = Playing;
-    deadline_ms = Int32.add (Sdl.get_ticks ()) round_duration_ms;
-    found_words = [];
-    secret = Engine.get_word dict word_len;
-    tiles = failwith "TODO: fix this";
-    selected = None;
-  }
-
 (* Returns the amount of time left in a round.*)
 let get_time_left (state : t) : int =
   let difference = Int32.sub state.deadline_ms (Sdl.get_ticks ()) in

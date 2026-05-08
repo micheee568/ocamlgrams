@@ -1,4 +1,4 @@
-open Gui
+open Renderer
 open Tsdl
 open Final_project_git
 open Game_state
@@ -44,7 +44,7 @@ let () =
 
                 match !current_state with
                 | START_SCREEN ->
-                    Gui.Renderer.draw_start_scene w r font;
+                    Renderer.draw_start_scene w r font;
                     backend :=
                       Game_state.initial_state dict !Renderer.word_length;
                     engine_loop ()
@@ -55,13 +55,13 @@ let () =
                     Renderer.draw_choose_game_mode_scene w r font;
                     engine_loop ()
                 | GAME_END ->
-                    Gui.Renderer.draw_end_game_scene w r font;
+                    Renderer.draw_end_game_scene w r font;
                     engine_loop ()
                 | LEADERBOARD ->
-                    Gui.Renderer.draw_leaderboard_scene w r font;
+                    Renderer.draw_leaderboard_scene w r font;
                     engine_loop ()
                 | INSTRUCTIONS ->
-                    Gui.Renderer.draw_instructions_scene w r font;
+                    Renderer.draw_instructions_scene w r font;
                     engine_loop ()
               in
               engine_loop () |> ignore;

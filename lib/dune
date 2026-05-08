@@ -2,4 +2,5 @@
  (name final_project_git)
   (libraries tsdl tsdl-ttf batteries)
   (preprocess (pps bisect_ppx))
-  (modules Engine Game_state))
+  (modules Engine Game_state)
+  (instrumentation (backend bisect_ppx)))
