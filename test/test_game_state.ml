@@ -152,16 +152,16 @@ let tick_timer_tests =
 let process_guess_tests =
   "process_guess"
   >::: [
-         ( "guessing the secret word scores 2100" >:: fun _ ->
+         ( "guessing the secret word scores 2200" >:: fun _ ->
            let state = fake_state () in
            let word, _ = state.secret in
            let result = process_guess word dict state in
-           assert_equal (Valid 2100) result ~printer:string_of_result );
+           assert_equal (Valid 2200) result ~printer:string_of_result );
          ( "guessing the secret updates score" >:: fun _ ->
            let state = fake_state () in
            let word, _ = state.secret in
            let _ = process_guess word dict state in
-           assert_equal 2100 state.score ~printer:string_of_int );
+           assert_equal 2200 state.score ~printer:string_of_int );
          ( "guessing the secret adds to found_words" >:: fun _ ->
            let state = fake_state () in
            let word, _ = state.secret in
@@ -199,7 +199,7 @@ let process_guess_tests =
            let word, _ = state.secret in
            let upper = String.uppercase_ascii word in
            let result = process_guess upper dict state in
-           assert_equal (Valid 2100) result ~printer:string_of_result );
+           assert_equal (Valid 2200) result ~printer:string_of_result );
        ]
 
 (* ---------- shuffle_tiles ---------- *)
@@ -326,6 +326,22 @@ let leaderboard_tests =
          ( "sort_leaderboard with empty list returns empty" >:: fun _ ->
            let sorted = sort_leaderboard [] in
            assert_equal [] sorted ~printer:(fun _ -> "[]") );
+         ( "save_leaderboard 6 creates and writes file" >:: fun _ ->
+           let board =
+             [ "Top scorers for 6 letter mode"; "  "; "alice : 100" ]
+           in
+           save_leaderboard 6 board;
+           let loaded = load_leaderboard 6 in
+           assert_equal true
+             (List.mem "alice : 100" loaded)
+             ~printer:string_of_bool );
+         ( "save_leaderboard 7 creates and writes file" >:: fun _ ->
+           let board = [ "Top scorers for 7 letter mode"; "  "; "bob : 200" ] in
+           save_leaderboard 7 board;
+           let loaded = load_leaderboard 7 in
+           assert_equal true
+             (List.mem "bob : 200" loaded)
+             ~printer:string_of_bool );
        ]
 
 (* ---------- extract_score ---------- *)

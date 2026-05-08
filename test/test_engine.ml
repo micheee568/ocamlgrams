@@ -273,18 +273,18 @@ let score_tests =
            let s = mk_secret "aarrgh" in
            let g = mk_guess "abacus" in
            assert_equal 2000 (score g s) ~printer:string_of_int );
-         ( "6 letter secret scores 2100" >:: fun _ ->
+         ( "6 letter secret scores 2200" >:: fun _ ->
            let s = mk_secret "abased" in
            let g = mk_guess "abased" in
-           assert_equal 2100 (score g s) ~printer:string_of_int );
+           assert_equal 2200 (score g s) ~printer:string_of_int );
          ( "7 letter non-secret scores 3000" >:: fun _ ->
            let s = mk_secret "aarrghh" in
            let g = mk_guess "abacuss" in
            assert_equal 3000 (score g s) ~printer:string_of_int );
-         ( "7 letter secret scores 3300" >:: fun _ ->
+         ( "7 letter secret scores 3500" >:: fun _ ->
            let s = mk_secret "abasing" in
            let g = mk_guess "abasing" in
-           assert_equal 3300 (score g s) ~printer:string_of_int );
+           assert_equal 3500 (score g s) ~printer:string_of_int );
        ]
 
 (* ---------- random_word ---------- *)
