@@ -41,10 +41,6 @@ val tick_timer : t -> t
     score and found words, and returns the corresponding guess result. *)
 val process_guess : string -> Engine.dictionary -> t -> guess_result
 
-(** Starts a new round, resetting the timer, found words, and secret word while
-    preserving the cumulative score. *)
-val reset_round : Engine.dictionary -> t -> int -> t
-
 (** Returns the number of whole seconds remaining before the round ends. *)
 val get_time_left : t -> int
 
