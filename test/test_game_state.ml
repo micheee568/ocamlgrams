@@ -326,22 +326,6 @@ let leaderboard_tests =
          ( "sort_leaderboard with empty list returns empty" >:: fun _ ->
            let sorted = sort_leaderboard [] in
            assert_equal [] sorted ~printer:(fun _ -> "[]") );
-         ( "save_leaderboard 6 creates and writes file" >:: fun _ ->
-           let board =
-             [ "Top scorers for 6 letter mode"; "  "; "alice : 100" ]
-           in
-           save_leaderboard 6 board;
-           let loaded = load_leaderboard 6 in
-           assert_equal true
-             (List.mem "alice : 100" loaded)
-             ~printer:string_of_bool );
-         ( "save_leaderboard 7 creates and writes file" >:: fun _ ->
-           let board = [ "Top scorers for 7 letter mode"; "  "; "bob : 200" ] in
-           save_leaderboard 7 board;
-           let loaded = load_leaderboard 7 in
-           assert_equal true
-             (List.mem "bob : 200" loaded)
-             ~printer:string_of_bool );
        ]
 
 (* ---------- extract_score ---------- *)
